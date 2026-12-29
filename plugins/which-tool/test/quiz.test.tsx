@@ -232,6 +232,22 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
+test('where the checklist is too narrow for its question and the searches, they get a line of their own', async ($, on) => {
+  fakeEngine(on, { closes: [], opens: [] })
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  const pick = $.tool.call({ tool: PICK, title: 'Which do you want to go with?', items: ITEMS } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await until(() => ui.find({ key: 'done' }))
+  // The kit lays nothing out: that these rows wrap is all it can see. In one that can't, a terminal squeezes the question to a word a line.
+  const wrapping = (await ui.findAll({ type: 'Box' })).filter(x => x.props.flexWrap === 'wrap').map(x => JSON.stringify(x.children))
+  expect(wrapping).toHaveLength(2)
+  expect(wrapping[0]).toContain('Which do you want to go with?')
+  for (const row of wrapping) for (const key of ['group-search', 'search']) expect(row).toContain(`"${key}"`)
+  await ui.press({ key: 'done' })
+  await pick
+  await ui.unmount()
+})
+
 test('Enter in a search keeps its words and moves to the first tool shown, where the number keys work', async ($, on) => {
   const seen: Seen = { closes: [], opens: [] }
   fakeEngine(on, seen)
@@ -530,10 +546,11 @@ test('the pane asks for every row it needs in an 80-column terminal', async ($, 
   seen.personCloses?.()
   await ask
 
-  // The title beside the searches (two rows), the legend, three functions, five tools, the buttons.
-  const pick = $.tool.call({ tool: PICK, items: ITEMS } as never)
+  // The title (two rows), the searches under it, the legend, three functions, five tools, the buttons.
+  const title = 'Which of these do you want to go with to get your app into both stores?'
+  const pick = $.tool.call({ tool: PICK, title, items: ITEMS } as never)
   await until(async () => (seen.opens.length === 3 ? true : undefined))
-  expect(seen.opens.at(-1)?.rows).toBe(2 + 1 + 3 + 5 + 1)
+  expect(seen.opens.at(-1)?.rows).toBe(2 + 1 + 1 + 3 + 5 + 1)
   seen.personCloses?.()
   await pick
 })

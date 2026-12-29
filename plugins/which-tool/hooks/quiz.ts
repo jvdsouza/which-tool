@@ -228,8 +228,8 @@ export async function runPick($: EngineInterface, input: unknown): Promise<ToolC
 
   await update($, quiz, (): Quiz => ({ ...IDLE, step: 'picking', title: req.title, items: req.items }))
   try {
-    // The title (two rows beside the searches), the legend, a line for each function, the tools and the buttons.
-    const rows = 4 + new Set(req.items.map(x => x.group)).size + rowsOf(req.items.map(x => `${x.label} ${x.detail} ${x.note}`))
+    // The title, the searches under it, the legend, a line for each function, the tools and the buttons.
+    const rows = rowsOf([req.title]) + 3 + new Set(req.items.map(x => x.group)).size + rowsOf(req.items.map(x => `${x.label} ${x.detail} ${x.note}`))
     const shown = await openAndWait($, req.title, rows)
     await giveUp($)
     if (!shown.isPlaced) {

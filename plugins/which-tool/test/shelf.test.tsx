@@ -285,6 +285,23 @@ test('a turned-off plugin shows how to turn it on', async ($, on) => {
   await ui.unmount()
 })
 
+test('where the pane is too narrow for its heading and the search, the search gets a line of its own', async ($, on) => {
+  fakeEngine(on, {})
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'which-tool:docs' })
+  const ui = await $.ui.mount(PANE)
+  // The kit lays nothing out: that the row wraps is all it can see. In one that can't, a terminal squeezes the heading to a word a line.
+  const wrapping = async () => (await ui.findAll({ type: 'Box' })).filter(x => x.props.flexWrap === 'wrap').map(x => JSON.stringify(x.children))
+  await settle(() => ui.find({ key: 'p-demo@m' }))
+  const [list] = await wrapping()
+  for (const text of ['2 plugins apply here', '"refresh"', '"docs-search"']) expect(list).toContain(text)
+  await ui.press({ key: 'p-demo@m' })
+  await settle(() => ui.find({ key: 'back' }))
+  const [page] = await wrapping()
+  for (const text of ['"back"', '"explain"', '"docs-search"']) expect(page).toContain(text)
+  await ui.unmount()
+})
+
 test('search narrows the list and a plugin\'s parts', async ($, on) => {
   const asked: Asked = {}
   fakeEngine(on, asked)

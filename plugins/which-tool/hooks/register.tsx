@@ -397,9 +397,9 @@ export const register: Register = on => {
     const hasMarks = { rec: q.items.some(x => x.mark === 'recommended'), sug: q.items.some(x => x.mark === 'suggested') }
     return (
       <Box flexDirection="column">
-        <Box flexDirection="row" justifyContent="space-between" gap={2}>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
           <Text bold>{q.title}</Text>
-          <Box flexDirection="row" gap={2}>
+          <Box flexDirection="row" flexGrow={1} flexWrap="wrap" justifyContent="flex-end" columnGap={2}>
             <Box width={28}>
               <Input key="group-search" label="Function" placeholder="e.g. security" value={q.groupSearch} submitLabel="go" onInput={v => void setGroupSearch($, v)} onSubmit={v => enterGroupSearch($, v)} />
             </Box>
@@ -461,8 +461,10 @@ export const register: Register = on => {
     }
 
     const searchBox = (
-      <Box width={34}>
-        <Input key="docs-search" label="Search" placeholder="name, skill, command" value={search} submitLabel="go" onInput={v => void setDocsSearch($, v)} onSubmit={v => enterDocsSearch($, v)} />
+      <Box flexDirection="row" flexGrow={1} justifyContent="flex-end">
+        <Box width={34}>
+          <Input key="docs-search" label="Search" placeholder="name, skill, command" value={search} submitLabel="go" onInput={v => void setDocsSearch($, v)} onSubmit={v => enterDocsSearch($, v)} />
+        </Box>
       </Box>
     )
 
@@ -471,7 +473,7 @@ export const register: Register = on => {
       const list = s.plugins.filter(x => pluginMatches(search, x))
       return (
         <Box flexDirection="column">
-          <Box flexDirection="row" justifyContent="space-between" gap={2}>
+          <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
             <Box flexDirection="row" gap={2}>
               <Text bold>{countHere(s.plugins)}</Text>
               <Button key="refresh" hotkey="r" dimColor onPress={() => void load($)}>Refresh{key('r')}</Button>
@@ -495,7 +497,7 @@ export const register: Register = on => {
     const note = notes[p.id]
     return (
       <Box flexDirection="column">
-        <Box flexDirection="row" justifyContent="space-between" gap={2}>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
           <Box flexDirection="row" gap={2}>
             <Button key="back" hotkey="b" onPress={() => leavePage($, p)}>Back{key('b')}</Button>
             {p.problem === undefined && <Button key="explain" hotkey="e" variant="primary" onPress={() => void explain($, p)}>Explain{key('e')}</Button>}
