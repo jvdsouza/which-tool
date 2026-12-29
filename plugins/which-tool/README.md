@@ -101,8 +101,8 @@ note that the pane answered.
 **Explain** asks a small model (Haiku) for a short plain-words summary of the
 plugin, from its description, its parts and the start of its README. It's the
 only part of the pane that uses a model; the summary is kept, so asking again
-is free until the plugin updates. The model gets no tools, and is told the
-plugin's text is data, not instructions.
+is free until the plugin's own text changes. The model gets no tools, and is
+told the plugin's text is data, not instructions.
 
 Where no pane can open, and when you ask in words ("does superpowers have an
 MCP server?"), the docs skill answers in the chat instead. In that turn,
