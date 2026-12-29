@@ -28,6 +28,7 @@ import {
   toggleItem,
 } from './quiz'
 import { buildShelf, inside, readmeHead } from './scan'
+import { drawable, line } from './text'
 
 const DOCS_PANE = 'which-tool-docs'
 /** What Claude reads in place of the pane's answer. Without it the command looks unanswered, and Claude's next turn runs the docs skill. */
@@ -82,7 +83,7 @@ async function load($: EngineInterface) {
     const plugins = await buildShelf($, await $.session.root(), claude)
     await update($, shelf, (): Shelf => ({ status: 'ready', plugins }))
   } catch (err) {
-    await update($, shelf, (s): Shelf => ({ ...s, status: 'error', error: err instanceof Error ? err.message : String(err) }))
+    await update($, shelf, (s): Shelf => ({ ...s, status: 'error', error: line(err instanceof Error ? err.message : String(err)) }))
   }
 }
 
@@ -100,7 +101,7 @@ function setNote($: EngineInterface, id: string, note: Explanation) {
 }
 
 function setDocsSearch($: EngineInterface, text: string) {
-  return update($, docsSearch, () => text)
+  return update($, docsSearch, () => drawable(text))
 }
 
 function select($: EngineInterface, id: string) {
@@ -127,9 +128,10 @@ async function explain($: EngineInterface, p: PluginInfo) {
     '</plugin>',
   ].filter(Boolean).join('\n')
   const r = await $.model.complete({ model: MODEL, system: RULES, prompt, maxTokens: 600 })
-  if (r.isAnswered && r.text.trim() !== '') {
-    await $.store.set(cacheKey, r.text)
-    await setNote($, p.id, { status: 'done', text: r.text })
+  const text = r.isAnswered ? drawable(r.text).trim() : ''
+  if (text !== '') {
+    await $.store.set(cacheKey, text)
+    await setNote($, p.id, { status: 'done', text })
   } else {
     const why = r.isAnswered ? 'the model gave no text' : r.reason
     await setNote($, p.id, { status: 'error', text: `Couldn't explain it: ${why}` })
@@ -168,10 +170,11 @@ async function leavePage($: EngineInterface, p: PluginInfo) {
 
 /** Enter in the docs search moves the keyboard to the first plugin shown, or to Back in a plugin's page. */
 async function enterDocsSearch($: EngineInterface, text: string) {
-  await setDocsSearch($, keepWords(text))
+  const words = keepWords(text)
+  await setDocsSearch($, words)
   const { plugins } = await read($, shelf)
   const id = await read($, selected)
-  const first = plugins.find(p => pluginMatches(text, p))
+  const first = plugins.find(p => pluginMatches(words, p))
   const key = plugins.some(p => p.id === id) ? 'back' : first && `p-${first.id}`
   if (key !== undefined) await $.ui.focus({ requestId: DOCS_PANE, key })
 }
@@ -520,7 +523,7 @@ export const register: Register = on => {
           )}
           <Box flexDirection="column">
             <Text bold>Docs</Text>
-            <Text dimColor>{p.readme ? `README: ${p.readme}` : 'No README shipped.'}</Text>
+            <Text dimColor>{p.readme ? `README: ${drawable(p.readme)}` : 'No README shipped.'}</Text>
             {p.homepage && <Link href={p.homepage} label={`Homepage: ${p.homepage}`} />}
             {p.repository && p.repository !== p.homepage && <Link href={p.repository} label={`Repo: ${p.repository}`} />}
           </Box>

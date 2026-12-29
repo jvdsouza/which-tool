@@ -362,6 +362,34 @@ test('bad input is refused and odd text is cleaned', async ($, on) => {
   await ui.unmount()
 })
 
+test('odd characters pasted into a field don\'t leave the pane blank', async ($, on) => {
+  const odd = 'sec\u0085\u0001\u001b'
+  const seen: Seen = { closes: [], opens: [] }
+  fakeEngine(on, seen)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const value = async (key: string) => (await ui.find({ key }))?.props.value
+
+  const ask = $.tool.call({ tool: ASK, questions: [QUESTIONS[0]] } as never)
+  await until(() => ui.find({ key: 'other-0' }))
+  await ui.input({ key: 'other-0', text: odd, kind: 'change' })
+  expect(await value('other-0')).toBe('sec ')
+  await ui.input({ key: 'other-0', text: odd })
+  expect(textOf(await ask)).toContain('in their own words: "sec"')
+
+  const pick = $.tool.call({ tool: PICK, items: ITEMS } as never)
+  await until(() => ui.find({ key: 'search' }))
+  for (const key of ['search', 'group-search']) {
+    await ui.input({ key, text: odd, kind: 'change' })
+    expect(await value(key)).toBe('sec ')
+    await ui.input({ key, text: odd })
+    expect(String(await value(key)).trim()).toBe('sec')
+  }
+  await ui.press({ key: 'done' })
+  await pick
+  await ui.unmount()
+})
+
 type Kit = Parameters<Parameters<typeof test>[1]>[0]
 
 /** Types /which-tool:quiz, as the person does: what it opens, they asked for. */

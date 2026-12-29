@@ -6,6 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, ToolCallResult } from 'claude-code'
 
 import type { AskQuestion, PickItem, PickMark, Quiz } from '../types'
+import { drawable, line } from './text'
 
 export const QUIZ_PANE = 'which-tool-quiz'
 export const MAX_QUESTIONS = 4
@@ -20,12 +21,6 @@ const quiz = atom({ plugin: 'which-tool', key: 'quiz' } as const, IDLE, { shape:
 /** What the pane shows now. */
 export function readQuiz($: EngineInterface) {
   return read($, quiz)
-}
-
-/** One line of plain text: no control characters, at most `max` long. */
-export function line(v: unknown, max: number) {
-  const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim() : ''
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s
 }
 
 /**
@@ -274,7 +269,7 @@ export function choose($: EngineInterface, page: number, option: number) {
 }
 
 export function setOther($: EngineInterface, page: number, text: string) {
-  return update($, quiz, (s): Quiz => ({ ...s, questions: s.questions.map((x, i) => (i === page ? { ...x, other: text } : x)) }))
+  return update($, quiz, (s): Quiz => ({ ...s, questions: s.questions.map((x, i) => (i === page ? { ...x, other: drawable(text) } : x)) }))
 }
 
 /** A question is answered once an option is chosen or something is typed. */
@@ -318,11 +313,11 @@ export function setShown($: EngineInterface, isChecked: boolean) {
 }
 
 export function setSearch($: EngineInterface, text: string) {
-  return update($, quiz, (s): Quiz => ({ ...s, search: text }))
+  return update($, quiz, (s): Quiz => ({ ...s, search: drawable(text) }))
 }
 
 export function setGroupSearch($: EngineInterface, text: string) {
-  return update($, quiz, (s): Quiz => ({ ...s, groupSearch: text }))
+  return update($, quiz, (s): Quiz => ({ ...s, groupSearch: drawable(text) }))
 }
 
 /**
@@ -331,7 +326,7 @@ export function setGroupSearch($: EngineInterface, text: string) {
  * the filters ignore, comes or goes.
  */
 export function keepWords(text: string) {
-  const words = text.trim()
+  const words = drawable(text).trim()
   return words === '' || words !== text ? words : `${words} `
 }
 

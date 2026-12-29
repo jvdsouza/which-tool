@@ -10,16 +10,13 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Part, PluginInfo } from '../types'
+import { line } from './text'
 
 type $ = EngineInterface
 
 const MAX_DESC = 300
 const MAX_MD_BYTES = 16384
 
-const clip = (s: string, n = MAX_DESC) => {
-  const t = s.replace(/\s+/g, ' ').trim()
-  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t
-}
 // Claude Code builds MCP tool names with anything outside [A-Za-z0-9_-] as "_".
 const toolPart = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, '_')
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
@@ -29,7 +26,7 @@ const asList = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? [] : [v
 
 /** A manifest link, kept only if it's a plain web address. */
 export const webLink = (v: unknown) => {
-  const u = typeof v === 'string' ? v.trim().replace(/^git\+/, '') : ''
+  const u = line(v).replace(/^git\+/, '')
   return /^https?:\/\/\S+$/i.test(u) ? u.slice(0, 200) : undefined
 }
 
@@ -85,8 +82,8 @@ export function parsePluginList(stdout: string): ListEntry[] {
   return asList(raw)
     .filter(isObj)
     .map(x => ({
-      id: str(x.id) ?? '',
-      scope: str(x.scope) ?? 'user',
+      id: line(x.id),
+      scope: line(x.scope) || 'user',
       isEnabled: x.enabled === true,
       projectPath: str(x.projectPath),
       installPath: str(x.installPath),
@@ -135,14 +132,17 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
 
   const manifest = await readJson(join(root, '.claude-plugin', 'plugin.json'))
   const m = isObj(manifest) ? manifest : {}
-  const pluginName = str(m.name) ?? entry.id.split('@')[0] ?? entry.id
+  const pluginName = line(m.name) || (entry.id.split('@')[0] ?? entry.id)
 
   const parts: Part[] = []
+  /** Adds a part, its text cleaned: its maker wrote it, and the pane must draw it. */
+  const add = (kind: Part['kind'], name: string, invoke: string, description = '', notes: string[] = []) =>
+    parts.push({ kind, name: line(name), invoke: line(invoke), description: line(description, MAX_DESC), notes })
   const notesOf = (fm: Record<string, string>) =>
     [
       fm['disable-model-invocation'] === 'true' && 'manual only: you type it',
       fm['user-invocable'] === 'false' && 'Claude-only: ask for it in words',
-      fm['argument-hint'] && `args: ${clip(fm['argument-hint'], 80)}`,
+      fm['argument-hint'] && `args: ${line(fm['argument-hint'], 80)}`,
     ].filter((x): x is string => typeof x === 'string')
 
   // Skills: folders holding SKILL.md under skills/ and under any folder the
@@ -161,7 +161,7 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
       seen.add(norm(file))
       const fm = frontmatter(text)
       const name = fm.name || file.split(/[\\/]/).slice(-2)[0] || 'skill'
-      parts.push({ kind: 'skill', name, invoke: `/${pluginName}:${name}`, description: clip(fm.description ?? ''), notes: notesOf(fm) })
+      add('skill', name, `/${pluginName}:${name}`, fm.description, notesOf(fm))
     }
   }
 
@@ -183,7 +183,7 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
       if (text === undefined) continue
       const fm = frontmatter(text)
       const name = file.split(/[\\/]/).pop()!.replace(/\.md$/i, '')
-      parts.push({ kind: 'command', name, invoke: `/${pluginName}:${name}`, description: clip(fm.description ?? ''), notes: notesOf(fm) })
+      add('command', name, `/${pluginName}:${name}`, fm.description, notesOf(fm))
     }
   }
 
@@ -196,7 +196,7 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
       if (text === undefined) continue
       const fm = frontmatter(text)
       const name = fm.name || e.name.replace(/\.md$/i, '')
-      parts.push({ kind: 'agent', name, invoke: `${pluginName}:${name}`, description: clip(fm.description ?? ''), notes: [] })
+      add('agent', name, `${pluginName}:${name}`, fm.description)
     }
   }
 
@@ -214,11 +214,9 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
     return [...names]
   }
   const mcpNames = new Set([...(await serverNames('mcpServers', '.mcp.json')), ...entry.mcpServerNames])
-  for (const s of mcpNames) {
-    parts.push({ kind: 'mcp', name: s, invoke: `mcp__plugin_${toolPart(pluginName)}_${toolPart(s)}__*`, description: '', notes: [] })
-  }
+  for (const s of mcpNames) add('mcp', s, `mcp__plugin_${toolPart(pluginName)}_${toolPart(s)}__*`)
   for (const s of await serverNames('lspServers', '.lsp.json')) {
-    parts.push({ kind: 'lsp', name: s, invoke: '', description: 'Code intelligence while Claude edits files in its language.', notes: [] })
+    add('lsp', s, '', 'Code intelligence while Claude edits files in its language.')
   }
 
   // Hooks: just the events they run on.
@@ -239,10 +237,10 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
   return {
     id: entry.id,
     name: pluginName,
-    version: str(m.version),
+    version: line(m.version) || undefined,
     scope: entry.scope,
     isEnabled: entry.isEnabled,
-    description: clip(str(m.description) ?? '', 600),
+    description: line(m.description, 600),
     installPath: root,
     readme,
     homepage: webLink(m.homepage),
@@ -256,7 +254,7 @@ export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | u
 export async function buildShelf($: $, cwd: string, claude: string): Promise<PluginInfo[]> {
   // Run in the session's folder: the list says on or off for the folder it runs in.
   const run = await $.process.run([claude, 'plugin', 'list', '--json'], { cwd, timeoutMs: 60000 })
-  if (run.exitCode !== 0) throw new Error(clip(run.stderr || `claude plugin list exited ${run.exitCode}`, 200))
+  if (run.exitCode !== 0) throw new Error(line(run.stderr, 200) || `claude plugin list exited ${run.exitCode}`)
   const entries = applicable(parsePluginList(run.stdout), cwd)
   const found = await Promise.all(entries.map(e => scanPlugin($, e).catch(() => undefined)))
   return found

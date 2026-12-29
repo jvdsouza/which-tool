@@ -62,6 +62,10 @@ type On = Parameters<Parameters<typeof test>[1]>[1]
 type Asked = {
   /** What `claude plugin list` prints; all of LIST unless a test says otherwise. */
   list?: unknown[]
+  /** What it prints to stderr. */
+  stderr?: string
+  /** The model's answer to Explain. */
+  answer?: string
   prompt?: string
   system?: string
   isPlaced?: boolean
@@ -113,7 +117,7 @@ function fakeEngine(on: On, asked: Asked) {
   on('process.run', (_, e) => {
     asked.listedIn = [...(asked.listedIn ?? []), e.init?.cwd]
     return {
-      value: { exitCode: asked.listExit ?? 0, stdout: JSON.stringify(asked.list ?? LIST), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+      value: { exitCode: asked.listExit ?? 0, stdout: JSON.stringify(asked.list ?? LIST), stderr: asked.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false },
     }
   })
   on('fs.stat', (_, e) => {
@@ -134,7 +138,7 @@ function fakeEngine(on: On, asked: Asked) {
   on('model.complete', (_, e) => {
     asked.prompt = String(e.prompt)
     asked.system = String(e.system)
-    return { value: { isAnswered: true, text: 'It **demos** things.', usage: { input_tokens: 1, output_tokens: 1 } } } as never
+    return { value: { isAnswered: true, text: asked.answer ?? 'It **demos** things.', usage: { input_tokens: 1, output_tokens: 1 } } } as never
   })
 }
 
@@ -316,6 +320,63 @@ test('after /cd the pane shows the new folder\'s plugins, whether it was open or
   await settle(() => ui.find({ key: 'p-demo@m' }))
   expect(await ui.find({ key: 'p-elsewhere@m' })).toBeUndefined()
   expect(asked.listedIn).toEqual(['C:/work/proj', 'C:/other/project', 'C:/work/proj'])
+  await ui.unmount()
+})
+
+// One of these anywhere in what a pane draws, and the app draws nothing at all.
+const ODD = '\u0085\u0001\u001b'
+
+test('odd characters in a plugin\'s text don\'t leave the pane blank', async ($, on) => {
+  const root = 'C:/fake/odd\u0085'
+  const odd = (text: string) => `${text}${ODD}`
+  const part = (name: string) => `---\nname: ${odd(name)}\ndescription: ${odd('Does it.')}\nargument-hint: ${odd('[x]')}\n---\n`
+  FILES[`${root}/.claude-plugin/plugin.json`] = JSON.stringify({
+    name: odd('odd'),
+    version: odd('1.0.0'),
+    description: odd('An odd plugin.'),
+    homepage: 'https://example.com/odd\u0001',
+    repository: 'https://example.com/repo\u0085',
+    lspServers: { [odd('lsp')]: {} },
+    mcpServers: { [odd('srv')]: {} },
+  })
+  FILES[`${root}/skills/one/SKILL.md`] = part('one')
+  FILES[`${root}/commands/two\u0085.md`] = part('two')
+  FILES[`${root}/agents/three.md`] = part('three')
+  FILES[`${root}/README.md`] = '# odd'
+  DIRS[root] = [{ name: 'README.md', kind: 'file' }]
+  DIRS[`${root}/skills`] = [{ name: 'one', kind: 'dir' }]
+  DIRS[`${root}/commands`] = [{ name: 'two\u0085.md', kind: 'file' }]
+  DIRS[`${root}/agents`] = [{ name: 'three.md', kind: 'file' }]
+  const asked: Asked = { list: [{ id: 'odd@m', scope: odd('user'), enabled: false, installPath: root }], answer: odd('It is **odd**.\n\n- One') }
+  fakeEngine(on, asked)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'which-tool:docs' })
+
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'p-odd@m' })
+  const page = (await ui.findAll({})).map(x => x.text).join('\n')
+  for (const text of ['An odd plugin.', '/odd:one', '/odd:two', 'odd:three', 'args: [x]', 'mcp__plugin_odd_srv', 'lsp', 'README: C:/fake/odd /README.md', 'Homepage: https://example.com/odd', 'To turn it on']) {
+    expect(page).toContain(text)
+  }
+  await ui.press({ key: 'explain' })
+  expect((await settle(() => ui.find({ type: 'Markdown' })))?.props.text).toBe('It is **odd**.\n\n- One')
+  await ui.unmount()
+})
+
+test('odd characters in an error, or pasted into the search, don\'t leave the pane blank', async ($, on) => {
+  const asked: Asked = { listExit: 1, stderr: `no${ODD}list` }
+  fakeEngine(on, asked)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'which-tool:docs' })
+  const ui = await $.ui.mount(PANE)
+  expect((await settle(() => ui.find({ type: 'Text', text: /Couldn't list/ })))?.text).toBe('Couldn\'t list your plugins: no list')
+
+  asked.listExit = 0
+  await ui.press({ key: 'retry' })
+  await settle(() => ui.find({ key: 'p-demo@m' }))
+  await ui.input({ key: 'docs-search', text: `hel${ODD}`, kind: 'change' })
+  expect((await ui.find({ key: 'docs-search' }))?.props.value).toBe('hel ')
+  expect(await ui.find({ key: 'p-demo@m' })).toBeDefined()
   await ui.unmount()
 })
 

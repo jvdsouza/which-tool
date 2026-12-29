@@ -1,0 +1,12 @@
+// Text a pane can draw. The app refuses control characters other than line
+// breaks and tabs, and one anywhere, such as a badly encoded quote in a
+// plugin's description, leaves the whole pane blank.
+
+/** The text with each run of refused characters as one space. */
+export const drawable = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+/g, ' ')
+
+/** One line of drawable text, at most `max` long; '' for anything but text. */
+export function line(v: unknown, max = Infinity) {
+  const s = typeof v === 'string' ? drawable(v).replace(/\s+/g, ' ').trim() : ''
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s
+}
