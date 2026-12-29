@@ -1,120 +1,14 @@
-# which-tool
+# Working on which-tool
 
-A Claude Code plugin that asks you a few quick questions about what you want
-to do, then recommends which of **your installed** plugins, skills, agents and
-MCP servers to use, and exactly how to invoke each one. You tick the ones you
-want in a checklist beside the chat, like an installer.
+How the plugin works inside, and how to run, test and release it. To install
+and use it, see the [README](README.md).
 
-By default it only recommends what you already have. Plugins you've turned off
-are suggested when they fit better, with the command to turn them on, and
-goals that nothing installed covers are called out. If you want, it also looks
-at plugin or skill pages you paste, Anthropic's official catalog on GitHub and
-the web, and suggests what's worth installing.
+## Run it from a clone
 
-It also explains any installed plugin: what it's for, what's inside it and how
-to use each part.
-
-## Why
-
-There are a lot of Claude Code plugins, and more are made every day:
-thousands of community plugins and skills on GitHub alongside Anthropic's
-catalog. I got tired of sifting through them on my own. Claude picks an
-installed skill when your request matches its description, but once you have
-a lot installed, you still have to remember what's there to ask for it.
-Disabled and uninstalled tools never come up, and finding new ones means
-browsing the catalog in the CLI.
-
-This plugin does that sifting for you. You say what you want to get done, and
-it works out which of your tools fit, how to use each one, and what else the
-work will need.
-
-I plan to keep improving it over time. If it missed a tool it should have
-found, or recommended one that didn't fit, the feedback link at the end of the
-quiz or an [issue](https://github.com/jvdsouza/plugins-quiz/issues) helps
-decide what to fix next.
-
-## Use it
-
+```bash
+git clone https://github.com/jvdsouza/which-tool
+claude --plugin-dir which-tool
 ```
-/which-tool:quiz
-/which-tool:quiz I want to ship my Expo app to TestFlight
-/which-tool:quiz help me write docs https://github.com/anthropics/skills
-```
-
-Or just ask "what should I use to review this PR?" and Claude picks the skill
-up on its own.
-
-The questions open in a pane beside the chat, one per page: pick an answer
-with its number or a click, or type your own in the Other field, then Next.
-When Claude has worked out your tools, the same pane shows the checklist:
-
-```
-Which do you want to go with?                 Function [____]  Search [____]
-* recommended   + also helpful   ·   5 of 5 shown
-Engineering
-  [x] * 1. /superpowers:test-driven-development   Writes the test first
-  [ ] + 2. /sentry-skills:code-review             Second pass before merge
-Security
-  [x] * 3. /sentry-skills:security-review         Checks the auth changes
-  [ ] + 5. /sentry-skills:gha-security-review     (not installed)
-Marketing
-  [ ] + 4. /sentry-skills:blog-writing-guide      Launch post
-[ Done: 2 picked (d) ]  [ Tick all shown (a) ]
-```
-
-Tools are grouped by business function. The recommended ones (`*`) start
-ticked, and the also-helpful ones (`+`) don't. **Search** filters by tool
-name and description, and **Function** filters the groups ("sec", "market"):
-Tab takes you to them, and Enter back to the list. Ticks you made stay when a
-filter hides a row. Press Done (`d`), and Claude installs any that are
-missing, gives you the command to turn on any that are off, and starts the
-first one that's ready. Esc closes the pane, and Claude asks in the chat
-instead. The full write-up, with how to use each tool and a prompt to try, is
-in the chat too.
-
-The panes open in a terminal, where each button shows its key, in the desktop
-app, and in the VS Code extension, where you click instead. Typing
-`/which-tool:quiz` or `/which-tool:docs` opens its pane in a terminal of any
-width. When Claude starts the quiz on its own, the window has to be at least
-144 columns wide, or 110 once you've opened the quiz yourself, because Claude
-Code keeps panes you didn't ask for out of small windows. Where the quiz's
-pane can't open (a narrower window, the mobile app, `claude -p`, other hosts),
-it asks in Claude Code's question dialog or the chat, and you reply with
-numbers.
-
-### Look up a plugin
-
-```
-/which-tool:docs
-/which-tool:docs superpowers
-```
-
-This opens the docs pane: every plugin that applies in your folder, turned-off
-ones included, with what's inside each. Pick one to see its skills, commands,
-agents, MCP and LSP servers and hooks, each with the exact name to type or ask
-for, which skills only you can type, whether it's a mod, where its README and
-homepage are, and the command to turn it on if it's off. A plugin that Claude
-Code can't load is listed too, with the reason. **Search** at the top right
-filters the list, and a plugin's parts once you're in it. Esc, or
-`/which-tool:docs` again, closes it. Opening it starts no model turn: Claude
-only gets a one-line note that the pane answered.
-
-**Explain** asks a small model (Haiku) for a short plain-words summary of the
-plugin, from its description, its parts and the start of its README. It's the
-only part of the pane that uses a model; the summary is kept, so asking again
-is free until the plugin's own text changes. The model gets no tools, and is
-told the plugin's text is data, not instructions.
-
-Where no pane can open, and when you ask in words ("does superpowers have an
-MCP server?"), the docs skill answers in the chat instead. It asks a tool of
-this plugin, `mcp__which-tool__describe`, which reads your plugins the way the
-pane does, so both give the same names. The tool only reads, and all it takes
-is a plugin's name, which it looks up in your own list, so nothing you or a
-plugin's text could slip in reaches a shell. In that turn, Claude Code itself,
-not just the skill's instructions, keeps Claude from using a shell or opening
-the files that usually hold your keys, anywhere on your computer
-(`~/.claude.json`, settings files, `.mcp.json`, `.env` files, SSH and cloud
-credentials).
 
 ## How the quiz works
 
@@ -135,7 +29,8 @@ credentials).
    you actually have tools for. When your current task is clear, the first
    question just confirms it instead of starting from scratch. It also asks
    where to look: only what's installed, Anthropic's official catalog, the
-   web, links you paste, or any mix.
+   web, links you paste, or any mix. Where the pane can't open, it asks in
+   Claude Code's question dialog or the chat.
 4. **Look further (optional).** `skills/quiz/scripts/sources.mjs` reads the
    marketplace catalogs, plugin manifests and skills behind GitHub links (and
    `anthropics/claude-plugins-official`, `anthropics/skills` and
@@ -168,75 +63,42 @@ credentials).
    can edit or delete any field first. Your own skills and MCP servers are
    listed as `own-skill` or `own-mcp`, not by name.
 
-The inventory never prints secrets: MCP servers are shown by name, transport
-and host or command name only.
+## How the docs work
 
-## What it runs, reads and sends
+Typing `/which-tool:docs` is answered by the mod itself. Opening the pane
+starts no model turn: Claude only gets a one-line note that the pane answered.
 
-- **Runs** the Node scripts in `skills/quiz/scripts/` when the quiz runs, and
-  `claude plugin list --json` when the docs, in the pane or the chat, need the
-  plugin list. It's also a mod: a TypeScript hooks module (`hooks/`) that
-  Claude Code loads to draw the panes and answer three tools that Claude calls.
-  `mcp__which-tool__ask` and `mcp__which-tool__pick` show what Claude gives
-  them and hand back what you choose. `mcp__which-tool__describe` tells Claude
-  what your plugins hold, and only reads.
-- **Reads** Claude Code's own config to list your tools (installed plugins, the
-  marketplaces you added and their catalogs, settings, `~/.claude.json`,
-  `.mcp.json`, skill, command and agent folders), printing only names and
-  descriptions, and the files inside each plugin's own folder. A file that
-  links outside a plugin's folder is skipped. It never reads out or prints
-  secret values, and it writes no files. In the turn either skill runs, Claude
-  Code refuses when Claude tries to open the files that usually hold keys,
-  anywhere on your computer, with its file tools or a command such as `cat`.
-  The docs skill gets no shell at all. The quiz needs one for its scripts, and
-  Claude Code can't check what a program started there opens, so its
+**Explain** asks a small model (Haiku) for a short summary of the plugin, from
+its description, its parts and the start of its README. The summary is kept,
+so asking again is free until the plugin's own text changes. The model gets no
+tools, and is told the plugin's text is data, not instructions.
+
+Where no pane can open, and when you ask in words, the docs skill answers in
+the chat instead. It asks a tool of this plugin, `mcp__which-tool__describe`,
+which reads your plugins the way the pane does, so both give the same names.
+The tool only reads, and all it takes is a plugin's name, which it looks up in
+your own list, so nothing you or a plugin's text could slip in reaches a
+shell.
+
+## What keeps your keys out of it
+
+- In the turn either skill runs, Claude Code itself refuses when Claude tries
+  to open the files that usually hold keys, anywhere on your computer. That's
+  the `disallowed-tools` line at the top of each `SKILL.md`, not just an
+  instruction.
+- The docs skill gets no shell at all. The quiz needs one for its scripts, and
+  Claude Code can't check what a program started there opens, so the quiz's
   instructions rule that out too.
-- **Fetches**, only when you ask the quiz to look beyond what you have
-  installed (Anthropic's catalog, the web or links you paste), public files
-  from `raw.githubusercontent.com` and `api.github.com`, without signing in.
-  Web searches and pages that aren't on GitHub go through Claude's own search
-  and fetch tools.
-- **Sends** nothing to its maker. Explain's request goes to your own model
-  provider, like the rest of your conversation.
+- The inventory never prints secrets: MCP servers are shown by name, transport
+  and host or command name only.
+- A file that links outside a plugin's folder is skipped.
 
-See [PRIVACY.md](PRIVACY.md).
+[PRIVACY.md](PRIVACY.md) says what the plugin reads, fetches and sends. Keep it
+true when you change any of that.
 
-## Install
+## Run the scripts by hand
 
-```bash
-claude plugin marketplace add jvdsouza/plugins-quiz
-claude plugin install which-tool@plugins-quiz
-```
-
-Then restart Claude Code. It needs Claude Code 2.1.337 or later, because older
-versions can't draw its panes, plus Node 18 or later for the quiz's scripts.
-Because it ships code, it isn't in Anthropic's plugin directory.
-
-To update later, fetch the latest catalog, update, then restart Claude Code:
-
-```bash
-claude plugin marketplace update plugins-quiz
-claude plugin update which-tool@plugins-quiz
-```
-
-Or turn on auto-update for `plugins-quiz` in `/plugin`, under
-**Marketplaces**.
-
-If you had `plugins-quiz` or `plugin-shelf` from this marketplace, they're
-now part of which-tool. Remove them:
-
-```bash
-claude plugin uninstall plugins-quiz@plugins-quiz
-claude plugin uninstall plugin-shelf@plugins-quiz
-```
-
-To try it without installing, from a clone of the repo:
-
-```bash
-claude --plugin-dir .
-```
-
-Run the inventory on its own to see what the quiz works from (needs Node 18+):
+See what the quiz works from (needs Node 18 or later):
 
 ```bash
 node skills/quiz/scripts/inventory.mjs            # readable list
@@ -251,31 +113,55 @@ node skills/quiz/scripts/sources.mjs owner/repo https://github.com/owner/repo/tr
 marketplace catalog are listed through GitHub's API, which allows 60 requests
 an hour without sign-in; past that it says so and asks you to try later.
 
-Check it with `claude plugin validate .`, and test it with
-`claude plugin test .` (the panes and the tools) and
-`node --test "test/*.test.mjs"` (the scripts and the skills; Node 21 or later).
+## Test it
+
+```bash
+claude plugin validate .
+claude plugin test .              # the panes and the tools
+node --test "test/*.test.mjs"     # the scripts and the skills (Node 21 or later)
+node test/check-layouts.mjs       # after a Claude Code update
+```
+
+Run the pane tests on Claude Code 2.1.358 or later. The panes work on 2.1.337
+too, but the test kit there can't move the keyboard focus, so 15 of them fail.
 
 What Claude Code loads from a plugin, and what it calls each part, isn't all
 written down anywhere, so `test/layouts.mjs` has a made-up plugin for each
 rule, with the names Claude Code really gives its parts. The tests read them,
-and `node test/check-layouts.mjs` checks them against the Claude Code on your
-machine. Run it after a Claude Code update.
+and `check-layouts.mjs` checks them against the Claude Code on your machine.
+
+GitHub's CodeQL scans every pull request and every push to `main`, and once a
+week. Any finding, in a test too, turns the README's badge red.
+
+## Release it
+
+Raise the version in both `.claude-plugin/plugin.json` and
+`.claude-plugin/marketplace.json`, then push to `main`. Installed copies only
+update when the version changes.
 
 ## Layout
 
 ```
-.claude-plugin/plugin.json        plugin manifest
-shared/plugin-parts.mjs           what a plugin holds and what each part is called
+.claude-plugin/plugin.json        the plugin's manifest
+.claude-plugin/marketplace.json   lets people install it from this repo
 skills/quiz/SKILL.md              the quiz and recommendation flow
-skills/quiz/scripts/inventory.mjs dependency-free inventory scanner
+skills/quiz/scripts/inventory.mjs lists what's installed
 skills/quiz/scripts/sources.mjs   reads GitHub catalogs, plugins and skills
 skills/quiz/scripts/feedback.mjs  builds the optional feedback link (sends nothing)
+skills/quiz/scripts/lib.mjs       what inventory.mjs and sources.mjs share
 skills/docs/SKILL.md              plain-words docs for each plugin, in the chat
 hooks/register.tsx                the mod: the panes, its three tools, /which-tool:docs
 hooks/quiz.ts                     the quiz pane: questions and the checklist
 hooks/scan.ts                     lists the plugins that apply in your folder, for the docs
 hooks/describe.ts                 the tool that the docs in the chat answer from
 hooks/text.ts                     cleans text so a pane can draw it
+shared/plugin-parts.mjs           works out what a plugin holds, and the names
 types/index.d.ts                  the mod's state and tool inputs
 test/                             the tests
+.github/ISSUE_TEMPLATE/           the feedback form
+.github/workflows/security.yml    the security scan behind the badge
+.github/workflows/traffic.yml     saves the repo's traffic weekly
 ```
+
+People who install the plugin download this whole folder, so keep it small. The
+tests and `.github/` do nothing on their machines.

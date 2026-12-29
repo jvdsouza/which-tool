@@ -1,6 +1,6 @@
 # which-tool
 
-[![Security scan](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml?query=branch%3Amain)
+[![Security scan](https://github.com/jvdsouza/which-tool/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/jvdsouza/which-tool/actions/workflows/security.yml?query=branch%3Amain)
 [![Website: Featherstep Studio](https://img.shields.io/badge/website-Featherstep%20Studio-blue)](https://featherstepstudio.com/)
 [![X: @JasonD_creates](https://img.shields.io/badge/%40JasonD__creates-black?logo=x&logoColor=white)](https://x.com/JasonD_creates)
 
@@ -16,6 +16,43 @@ to turn on any that are off, and starts the first one that's ready.
 
 It also explains any plugin you have installed: what it's for, what's inside
 it, and how to use each part.
+
+## Install
+
+Inside Claude Code, type:
+
+```
+/plugin install which-tool --marketplace jvdsouza/which-tool
+```
+
+Press `y` to add this repo as a marketplace, then choose who to install it
+for. It works straight away: try `/which-tool:quiz`.
+
+Or install it from a terminal, then restart Claude Code if it's open:
+
+```bash
+claude plugin install which-tool --marketplace jvdsouza/which-tool
+```
+
+That installs it for you in every project. For one project only, run it in
+that project's folder with `--scope local` (just you) or `--scope project`
+(turned on for everyone in the repo, though each person still installs it).
+
+You need Claude Code 2.1.337 or later, because older versions can't draw
+which-tool's panes, and Node 18 or later for the quiz's scripts. It's tested
+on Claude Code 2.1.358. `claude --version` shows yours, and `claude update`
+gets the latest.
+
+It includes code that runs inside Claude Code (to draw the panes) and Node
+scripts (to list your tools). It isn't in Anthropic's plugin directory, so see
+[what it runs, reads and sends](#what-it-runs-reads-and-sends) first.
+
+To try it without installing:
+
+```bash
+git clone https://github.com/jvdsouza/which-tool
+claude --plugin-dir which-tool
+```
 
 ## What it's for
 
@@ -39,7 +76,7 @@ it works out:
 
 I plan to keep improving it. If it missed a tool it should have found, or
 recommended one that didn't fit, use the feedback link at the end of the quiz
-or open an [issue](https://github.com/jvdsouza/plugins-quiz/issues).
+or open an [issue](https://github.com/jvdsouza/which-tool/issues).
 
 ## Usage
 
@@ -57,7 +94,9 @@ quiz on its own.
 1. **Questions.** A pane opens beside the chat with up to three short rounds
    of questions, one per page. Pick an answer with its number key or a click,
    or type your own in the Other field, then press Next. If Claude can already
-   tell what you're working on, the first question just confirms it.
+   tell what you're working on, the first question just confirms it. You also
+   choose where it looks: only what you have, Anthropic's catalog, the web,
+   links you paste, or any mix.
 2. **Your game plan.** Claude writes up the tools that fit in the chat: what
    each does for your goal, how to use it, why it fits, and a prompt to try.
 3. **The checklist.** The pane shows every recommended tool, grouped by
@@ -81,7 +120,7 @@ quiz on its own.
      and start unticked.
    - **Search** filters by tool name and description; **Function** filters
      the groups (type "sec" or "market"). Tab takes you to them, and Enter
-     back to the list.
+     back to the list. Ticks you made stay when a filter hides a row.
    - Keys 1-9 tick the tool with that number, `a` ticks everything shown,
      `d` is Done, and Esc closes the pane without choosing.
 4. **Claude acts on your ticks.** It starts the first ready tool, gives the
@@ -128,79 +167,38 @@ one the quiz asks in the chat instead, and you reply with numbers.
 
 Elsewhere (the mobile app, `claude -p`, other hosts), both work in the chat.
 
-## Installation
+## Update or uninstall
 
-You need Claude Code 2.1.337 or later, because older versions can't draw
-which-tool's panes, and Node 18 or later for the quiz's scripts. It's tested
-on Claude Code 2.1.358. `claude --version` shows yours, and `claude update`
-gets the latest.
-
-From a terminal:
+To update, fetch the latest catalogs, then the plugin:
 
 ```bash
-claude plugin marketplace add jvdsouza/plugins-quiz
-claude plugin install which-tool@plugins-quiz
+claude plugin marketplace update
+claude plugin update which-tool
 ```
 
-Or inside Claude Code:
-
-```
-/plugin marketplace add jvdsouza/plugins-quiz
-/plugin install which-tool@plugins-quiz
-```
-
-Then restart Claude Code. It installs for you (user scope) in every project.
-To install it for one project only, run the terminal install command from
-that project's folder with `--scope local` (just you) or `--scope project`
-(turned on for everyone in the repo, though each person still installs it).
-
-As a mod, it includes code that runs inside Claude Code (to draw the panes),
-plus Node scripts (to list your tools). Because of that, it isn't in
-Anthropic's plugin directory. See what it runs, reads and sends below.
-
-### Try it without installing
-
-```bash
-git clone https://github.com/jvdsouza/plugins-quiz
-claude --plugin-dir plugins-quiz
-```
-
-## Updating
-
-Fetch the latest catalog, then update the plugin:
-
-```bash
-claude plugin marketplace update plugins-quiz
-claude plugin update which-tool@plugins-quiz
-```
-
-Then restart Claude Code. If you installed it for one project, run the update
-from that project's folder with the same `--scope` you installed it with.
+Then restart Claude Code. If you installed it for one project, run the second
+command in that project's folder with the same `--scope` you installed it
+with.
 
 Or inside Claude Code, run `/plugin`, open the **Marketplaces** tab, select
-`plugins-quiz` and choose **Update marketplace**. To get new versions
+`which-tool` and choose **Update marketplace**. To get new versions
 automatically, turn on auto-update in the same menu; it's off by default for
 marketplaces like this one.
 
 `claude plugin list` shows which version you have; the latest is in
 [.claude-plugin/plugin.json](.claude-plugin/plugin.json).
 
-### Coming from plugins-quiz or plugin-shelf
-
-Both are now part of which-tool and no longer get updates. Remove them, then
-install which-tool as above:
+To uninstall it:
 
 ```bash
-claude plugin uninstall plugins-quiz@plugins-quiz
-claude plugin uninstall plugin-shelf@plugins-quiz
+claude plugin uninstall which-tool
 ```
 
-### Uninstalling
-
-```bash
-claude plugin uninstall which-tool@plugins-quiz
-claude plugin marketplace remove plugins-quiz    # optional
-```
+**Installed it as `which-tool@plugins-quiz`?** That's what this repo used to
+be called. Your copy keeps working and the commands above still update it; in
+`/plugin`, its marketplace is listed as `plugins-quiz`. The older plugins
+`plugins-quiz` and `plugin-shelf` are part of which-tool now, so you can
+uninstall those.
 
 ## What it runs, reads and sends
 
@@ -211,8 +209,7 @@ claude plugin marketplace remove plugins-quiz    # optional
   only, never secret values) and the files inside each plugin's own folder.
   In the turn its skills run, Claude Code itself refuses when Claude tries to
   open the files that usually hold keys, anywhere on your computer.
-  [PRIVACY.md](PRIVACY.md) lists them, and what the block
-  can't cover.
+  [PRIVACY.md](PRIVACY.md) lists them, and what the block can't cover.
 - **Fetches** public files from GitHub, without signing in, only when you ask
   the quiz to look beyond what you have installed (Anthropic's catalog, the
   web or links you paste). Web searches and pages that aren't on GitHub go
@@ -224,18 +221,11 @@ claude plugin marketplace remove plugins-quiz    # optional
 GitHub's CodeQL scans all of its code for security problems on every change
 and once a week. The badge at the top turns red if it finds any. It checks the
 code, not the instructions the skills give Claude, which you can read in
-[skills/](skills/).
+[skills/](skills/). [PRIVACY.md](PRIVACY.md) has the full details on your data.
 
-Details: [CONTRIBUTING.md](CONTRIBUTING.md) (how the quiz works, the scripts,
-the layout) and [PRIVACY.md](PRIVACY.md).
+## How it works inside
 
-## This repo
+[CONTRIBUTING.md](CONTRIBUTING.md) walks through the quiz and the docs step by
+step, and says how to run the plugin from a clone, test it and release it.
 
-```
-.claude-plugin/marketplace.json   lets this repo be added as a marketplace (named plugins-quiz)
-.github/ISSUE_TEMPLATE/           the feedback issue form
-.github/workflows/security.yml    the security scan behind the badge
-.github/workflows/traffic.yml     repo upkeep: saves traffic weekly (not part of the plugin)
-```
-
-MIT licensed.
+[MIT licensed](LICENSE).
