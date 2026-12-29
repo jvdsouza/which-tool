@@ -293,6 +293,36 @@ test('each question starts at its first option, not in a field the last answer w
   await ui.unmount()
 })
 
+test('Enter in an empty Other field goes to the options, where the number keys work', async ($, on) => {
+  const seen: Seen = { closes: [], opens: [] }
+  fakeEngine(on, seen)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  const ask = $.tool.call({ tool: ASK, questions: QUESTIONS } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await until(() => ui.find({ key: 'other-0' }))
+
+  await ui.input({ key: 'other-0', text: '' })
+  expect(await ui.find({ type: 'Text', text: /Question 1 of 2/ })).toBeDefined()
+  expect(seen.focused).toEqual(['o-1'])
+
+  seen.personCloses?.()
+  await ask
+  await ui.unmount()
+})
+
+test('a long answer reaches Claude whole', async ($, on) => {
+  const seen: Seen = { closes: [], opens: [] }
+  fakeEngine(on, seen)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  const ask = $.tool.call({ tool: ASK, questions: [QUESTIONS[0]] } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await until(() => ui.find({ key: 'other-0' }))
+  const links = Array.from({ length: 30 }, (_, i) => `https://github.com/an-example-organisation/plugin-${i}/tree/main/skills`).join(' ')
+  await ui.input({ key: 'other-0', text: links })
+  expect(textOf(await ask)).toBe(`The person answered:\nGoal: nothing chosen; in their own words: "${links}"`)
+  await ui.unmount()
+})
+
 test('questions, then Claude at work, then the checklist in the same pane', async ($, on) => {
   const seen: Seen = { closes: [], opens: [] }
   fakeEngine(on, seen)

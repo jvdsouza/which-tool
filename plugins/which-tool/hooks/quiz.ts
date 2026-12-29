@@ -129,7 +129,7 @@ function readAnswers(value: unknown, questions: AskQuestion[]) {
       chosen: [...new Set(picks.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < x.options.length))]
         .sort((a, b) => a - b)
         .map(n => x.options[n]?.label ?? ''),
-      other: line(other[i], 500),
+      other: line(other[i]),
     }
   })
 }
@@ -282,13 +282,15 @@ async function turnTo($: EngineInterface, page: number) {
 }
 
 /**
- * Next, or Submit on the last page; does nothing on an unanswered page. Submit
- * closes the pane, which `runAsk` is waiting for, and brings it back.
+ * Next, or Submit on the last page; an unanswered page stays, with the keyboard
+ * on its first option. Submit closes the pane, which `runAsk` is waiting for,
+ * and brings it back.
  */
 export async function forward($: EngineInterface) {
   const s = await read($, quiz)
   const x = s.questions[s.page]
-  if (s.step !== 'asking' || x === undefined || !isAnswered(x)) return
+  if (s.step !== 'asking' || x === undefined) return
+  if (!isAnswered(x)) return turnTo($, s.page)
   if (s.page < s.questions.length - 1) return turnTo($, s.page + 1)
   const value = { chosen: s.questions.map(q => q.chosen), other: s.questions.map(q => q.other) }
   reopened = $.ui.close({ id: QUIZ_PANE, value }).then(() => showWorking($, 'Thanks. Claude is finding your tools…'))
