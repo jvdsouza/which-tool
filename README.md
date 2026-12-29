@@ -1,6 +1,8 @@
 # which-tool
 
 [![Security scan](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml?query=branch%3Amain)
+[![Website: Featherstep Studio](https://img.shields.io/badge/website-Featherstep%20Studio-blue)](https://featherstepstudio.com/)
+[![X: @JasonD_creates](https://img.shields.io/badge/%40JasonD__creates-black?logo=x&logoColor=white)](https://x.com/JasonD_creates)
 
 **Find the right Claude Code tool for what you're doing, from what you
 already have.**
