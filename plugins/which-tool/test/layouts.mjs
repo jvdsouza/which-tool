@@ -152,6 +152,16 @@ export const layouts = {
     },
     loads: { mod: true },
   },
+  "broken-manifest": {
+    manifest: null,
+    files: { ".claude-plugin/plugin.json": "{ not json", "skills/one/SKILL.md": md("One.") },
+    loads: false,
+  },
+  "nameless-manifest": {
+    manifest: { name: "" },
+    files: { "skills/one/SKILL.md": md("One.") },
+    loads: false,
+  },
 
   // What a marketplace's entry says about a plugin counts too.
   "entry-names-skills": {

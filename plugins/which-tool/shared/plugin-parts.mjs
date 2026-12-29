@@ -255,8 +255,8 @@ function entryFor(name, catalog) {
 /**
  * For reading plugins one by one: `const read = pluginReader(files)`, then
  * `await read({ id, installPath })` for each. It answers nothing for a plugin
- * Claude Code wouldn't load, whose folder is gone or whose marketplace no
- * longer lists it.
+ * Claude Code wouldn't load: its folder is gone, its marketplace no longer
+ * lists it, or its plugin.json can't be read or names nothing.
  */
 export function pluginReader(files) {
   // Claude Code's own lists, read once however many plugins are in them.
@@ -298,6 +298,8 @@ export function pluginReader(files) {
     if (!folder) return undefined;
     const { entry } = place;
     const manifest = await folder.json(".claude-plugin/plugin.json");
+    const isNamed = typeof manifest?.name === "string" && /^\S+$/.test(manifest.name);
+    if (!isNamed && (await folder.kindOf(".claude-plugin/plugin.json")) === "file") return undefined;
     const m = manifest ?? {};
     const about = manifest ?? place.listed;
     // Turned on, a plugin its marketplace has renamed comes back as the new one.

@@ -509,7 +509,7 @@ export const register: Register = on => {
         <Box flexDirection="row" justifyContent="space-between" gap={2}>
           <Box flexDirection="row" gap={2}>
             <Button key="back" hotkey="b" onPress={() => leavePage($, p)}>Back{key('b')}</Button>
-            <Button key="explain" hotkey="e" variant="primary" onPress={() => void explain($, p)}>Explain{key('e')}</Button>
+            {p.problem === undefined && <Button key="explain" hotkey="e" variant="primary" onPress={() => void explain($, p)}>Explain{key('e')}</Button>}
           </Box>
           {searchBox}
         </Box>
@@ -517,7 +517,7 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Text bold>{p.name} <Text dimColor>{p.id}{p.version ? ` v${p.version}` : ''} · {p.isEnabled ? 'on' : 'off'} · {p.scope}</Text></Text>
             {p.description !== '' && <Text>{p.description}</Text>}
-            <Text dimColor>Inside: {inside(p)}</Text>
+            {p.problem === undefined ? <Text dimColor>Inside: {inside(p)}</Text> : <Text>Claude Code can't load it: {p.problem}</Text>}
           </Box>
           {note !== undefined && (
             note.status === 'running'
@@ -549,13 +549,15 @@ export const register: Register = on => {
           {p.isMod && (
             <Text><Text bold>Mod</Text> <Text dimColor>has code that runs inside Claude Code, such as a pane, a command or a tool of its own.</Text></Text>
           )}
-          <Box flexDirection="column">
-            <Text bold>Docs</Text>
-            <Text dimColor>{p.readme ? `README: ${drawable(p.readme)}` : 'No README shipped.'}</Text>
-            {p.homepage && <Link href={p.homepage} label={`Homepage: ${p.homepage}`} />}
-            {p.repository && p.repository !== p.homepage && <Link href={p.repository} label={`Repo: ${p.repository}`} />}
-          </Box>
-          {!p.isEnabled && (
+          {p.problem === undefined && (
+            <Box flexDirection="column">
+              <Text bold>Docs</Text>
+              <Text dimColor>{p.readme ? `README: ${drawable(p.readme)}` : 'No README shipped.'}</Text>
+              {p.homepage && <Link href={p.homepage} label={`Homepage: ${p.homepage}`} />}
+              {p.repository && p.repository !== p.homepage && <Link href={p.repository} label={`Repo: ${p.repository}`} />}
+            </Box>
+          )}
+          {p.problem === undefined && !p.isEnabled && (
             <Text>To turn it on: <Text bold>claude plugin enable {p.id} --scope {p.scope}</Text>, then restart Claude Code.</Text>
           )}
         </Box>

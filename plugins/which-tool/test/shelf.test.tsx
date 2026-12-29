@@ -222,8 +222,9 @@ for (const [name, { as = name, loads }] of Object.entries(layouts)) {
     await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
     await $.command.run({ command: 'which-tool:docs', args: name })
     const ui = await $.ui.mount(PANE)
-    const button = await settle(async () => (await ui.find({ key: 'explain' })) ?? (await ui.find({ key: 'refresh' })))
-    expect(button?.key).toBe(loads === false ? 'refresh' : 'explain')
+    const back = await settle(() => ui.find({ key: 'back' }))
+    expect(back).toBeDefined()
+    expect((await ui.find({ type: 'Text', text: /can't load it/ })) !== undefined).toBe(loads === false)
     if (loads === false) return ui.unmount()
     // A section is its title, then a row for each part, which starts with what to type or ask for.
     const rows = async (kind: string) => {
@@ -250,6 +251,29 @@ for (const [name, { as = name, loads }] of Object.entries(layouts)) {
     await ui.unmount()
   })
 }
+
+test('a plugin Claude Code can\'t load is listed with the reason, not left out', async ($, on) => {
+  const gone = { scope: 'user', installPath: 'C:/fake/gone' }
+  const why = 'Plugin "gone" not cached at C:/fake/gone'
+  fakeEngine(on, { list: [...LIST, { ...gone, id: 'gone@m', enabled: true, errors: [`${why}${ODD}`, 'More.'] }, { ...gone, id: 'gone-too@m', enabled: false }] })
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'which-tool:docs' })
+  const ui = await $.ui.mount(PANE)
+  expect((await settle(() => ui.find({ key: 'p-gone@m' })))?.text).toBe('gone can\'t load')
+  expect((await ui.find({ key: 'p-gone-too@m' }))?.text).toBe('gone-too off · can\'t load')
+
+  // Claude Code gives no reason for one that's turned off.
+  for (const [key, reason] of [['p-gone@m', why], ['p-gone-too@m', 'its folder is gone, or its marketplace no longer lists it.']] as const) {
+    await ui.press({ key })
+    expect((await settle(() => ui.find({ type: 'Text', text: /can't load it/ })))?.text).toBe(`Claude Code can't load it: ${reason}`)
+    // Nothing is known of what's in it, and turning it on would change nothing.
+    const page = (await ui.findAll({})).map(x => x.text).join('\n')
+    for (const text of ['Inside:', 'README', 'To turn it on', 'Explain']) expect(page).not.toContain(text)
+    await ui.press({ key: 'back' })
+    await settle(() => ui.find({ key }))
+  }
+  await ui.unmount()
+})
 
 test('a turned-off plugin shows how to turn it on', async ($, on) => {
   fakeEngine(on, {})

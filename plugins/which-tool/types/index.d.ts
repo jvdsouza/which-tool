@@ -31,6 +31,8 @@ export type PluginInfo = {
   /** Whether it has code of its own that runs inside Claude Code. */
   isMod: boolean
   parts: Part[]
+  /** Why Claude Code can't load it, if it can't: then nothing is known of what's inside. */
+  problem?: string
 }
 
 export type Shelf = {

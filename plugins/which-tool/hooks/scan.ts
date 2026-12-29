@@ -2,9 +2,9 @@
 // holds.
 //
 // What it reads, and nothing else: the output of `claude plugin list --json`
-// (only ids, scopes, on or off, folders and the names of MCP servers are kept;
-// the rest, MCP server settings included, is dropped unread), Claude Code's
-// lists of what's installed and from which marketplace, and files inside each
+// (only ids, scopes, on or off, folders, why a plugin didn't load and the names
+// of MCP servers are kept; the rest, MCP server settings included, is dropped
+// unread), Claude Code's lists of what's installed and from which marketplace, and files inside each
 // plugin's folder. A file or folder that is a link pointing outside that
 // folder is skipped, so a plugin can't point the pane at your config. Of a
 // plugin's MCP and LSP servers only the names are kept.
@@ -35,6 +35,8 @@ export type ListEntry = {
   installPath?: string
   /** Names only, from the keys of the list's mcpServers; never their settings. */
   mcpServerNames: string[]
+  /** The first thing Claude Code found wrong with it; it may have loaded all the same. */
+  problem?: string
 }
 export function parsePluginList(stdout: string): ListEntry[] {
   const raw: unknown = JSON.parse(stdout)
@@ -47,6 +49,7 @@ export function parsePluginList(stdout: string): ListEntry[] {
       projectPath: str(x.projectPath),
       installPath: str(x.installPath),
       mcpServerNames: isObj(x.mcpServers) ? Object.keys(x.mcpServers) : [],
+      problem: line(asList(x.errors)[0], MAX_DESC) || undefined,
     }))
     .filter(x => x.id !== '' && !x.id.endsWith('@builtin'))
 }
@@ -95,6 +98,21 @@ function forPane(entry: ListEntry, p: FoundPlugin): PluginInfo {
   }
 }
 
+/** A plugin Claude Code can't load: listed, with the reason, so nobody wonders where it went. */
+const notLoaded = ({ id, scope, isEnabled, installPath = '', problem }: ListEntry): PluginInfo => ({
+  id,
+  name: id.split('@')[0] ?? id,
+  scope,
+  isEnabled,
+  description: '',
+  installPath,
+  hookEvents: [],
+  isMod: false,
+  parts: [],
+  // Claude Code gives no reason for one that's turned off.
+  problem: problem ?? 'its folder is gone, or its marketplace no longer lists it.',
+})
+
 /** The plugins that apply in `cwd`, enabled ones first. */
 export async function buildShelf($: EngineInterface, cwd: string, claude: string): Promise<PluginInfo[]> {
   // Run in the session's folder: the list says on or off for the folder it runs in.
@@ -108,12 +126,10 @@ export async function buildShelf($: EngineInterface, cwd: string, claude: string
   const found = await Promise.all(
     applicable(parsePluginList(run.stdout), cwd).map(async e => {
       const p = await read(e).catch(() => undefined)
-      return p && forPane(e, p)
+      return p ? forPane(e, p) : notLoaded(e)
     }),
   )
-  return found
-    .filter((p): p is PluginInfo => p !== undefined)
-    .sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name))
+  return found.sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name))
 }
 
 /** Reads a plugin's README for the Explain button: its first part only. */
@@ -125,6 +141,7 @@ export async function readmeHead($: EngineInterface, p: PluginInfo): Promise<str
 
 /** "15 skills · 2 agents · hooks · mod · MCP server" */
 export function inside(p: PluginInfo): string {
+  if (p.problem !== undefined) return 'can\'t load'
   const count = (k: Part['kind']) => p.parts.filter(x => x.kind === k).length
   const n = (k: Part['kind'], one: string) => {
     const c = count(k)
