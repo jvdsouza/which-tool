@@ -12,12 +12,21 @@ chat or the pane, use the ids, scopes and folders that
 `claude plugin list --json` prints, and the files inside each plugin's own
 folder: its manifest, skill, command and agent files, hooks file and README.
 The docs pane skips any file that links outside a plugin's folder, and keeps
-only server names from `.mcp.json` and `.lsp.json`. While the quiz or docs
-skill runs, Claude Code itself blocks Claude from reading the files that hold
-keys (`~/.claude.json`, settings files, `.mcp.json`, `.env` files, SSH and
-cloud credentials), and during the docs skill from using a shell at all. What
-it reads goes only into your own Claude Code session, which your model
-provider processes as it does the rest of your conversation.
+only server names from `.mcp.json` and `.lsp.json`. What it reads goes only
+into your own Claude Code session, which your model provider processes as it
+does the rest of your conversation.
+
+**Your keys.** In the turn the quiz or docs skill runs, Claude Code itself
+refuses when Claude tries to open the files that usually hold keys, anywhere
+on your computer: `~/.claude.json` and its backups, Claude Code's settings and
+sign-in files, `.mcp.json`, `.env` files, and the places where SSH, GPG, Git,
+GitHub, npm, Docker, Kubernetes, AWS, Azure, Google Cloud, Okta, Terraform and
+Vault keep theirs. The full list is the `disallowed-tools` line at the top of
+each skill. It covers Claude's file tools and commands such as `cat`. The docs
+skill gets no shell at all. The quiz needs one for its scripts, and Claude Code
+can't check what a program started there opens, so the quiz's instructions also
+tell Claude not to look for another way in. The block ends with that turn, so
+from your next message Claude can work on your settings again.
 
 **The panes.** The quiz and docs panes run inside Claude Code as a mod. The
 quiz pane shows only the questions and tools Claude gives it and hands back

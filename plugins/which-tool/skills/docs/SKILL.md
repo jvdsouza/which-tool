@@ -3,7 +3,7 @@ name: docs
 description: Explains the user's installed Claude Code plugins, either one at a time or as an overview of every plugin in the project. Covers what a plugin is for, whether it has skills, commands, agents, hooks or an MCP server, what each part does and how to use it, where its README and homepage are, and how to turn it on if it's disabled. Use when the user runs /which-tool:docs or asks "what does <plugin> do", "what's in <plugin>", "does <plugin> have an MCP server", "what commands does <plugin> have", "how do I use <plugin>", or "explain my plugins".
 argument-hint: "[plugin name]"
 allowed-tools: Bash(claude plugin list *)
-disallowed-tools: Bash PowerShell Read(**/.claude.json) Read(**/settings.json) Read(**/settings.local.json) Read(**/.mcp.json) Read(**/.env*) Read(**/.credentials.json) Read(~/.ssh/**) Read(~/.aws/**) Read(~/.config/gh/**) Read(~/.docker/config.json) Read(~/.netrc) Read(~/.npmrc) Read(~/.git-credentials)
+disallowed-tools: Bash PowerShell Read(//**/.claude.json*) Read(//**/settings.json) Read(//**/settings.local.json) Read(//**/managed-settings.json) Read(//**/remote-settings.json) Read(//**/.mcp.json) Read(//**/.env*) Read(//**/.credentials.json) Read(~/.ssh/**) Read(~/.gnupg/**) Read(~/.aws/**) Read(~/.azure/**) Read(~/.config/gcloud/**) Read(~/AppData/Roaming/gcloud/**) Read(~/.config/gh/**) Read(~/AppData/Roaming/GitHub CLI/**) Read(~/.kube/**) Read(~/.docker/config.json) Read(~/.okta/**) Read(~/.vault-token) Read(~/.terraformrc) Read(~/.terraform.d/credentials.tfrc.json) Read(~/.netrc) Read(~/.npmrc) Read(~/.git-credentials)
 ---
 
 # Plugin docs

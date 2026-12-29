@@ -208,8 +208,10 @@ claude plugin marketplace remove plugins-quiz    # optional
   starts no background processes.
 - **Reads** your Claude Code setup to list your tools (names and descriptions
   only, never secret values) and the files inside each plugin's own folder.
-  While its skills run, Claude Code itself blocks Claude from reading the
-  files that hold your keys.
+  In the turn its skills run, Claude Code itself refuses when Claude tries to
+  open the files that usually hold keys, anywhere on your computer.
+  [PRIVACY.md](plugins/which-tool/PRIVACY.md) lists them, and what the block
+  can't cover.
 - **Fetches** public files from GitHub, without signing in, only when you ask
   the quiz to look beyond what you have installed (Anthropic's catalog, the
   web or links you paste). Web searches and pages that aren't on GitHub go

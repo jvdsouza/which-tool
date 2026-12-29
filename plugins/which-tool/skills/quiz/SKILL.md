@@ -3,7 +3,7 @@ name: quiz
 description: Quizzes the user on what they want to do with Claude Code, then recommends which of their installed plugins, skills, agents and MCP servers to use and how to invoke each, plus supporting tools for the rest of the work (testing, review, security, shipping), optionally also drawing on plugin or skill pages they paste, Anthropic's official catalog on GitHub, and a web search, and installs a pick when the user asks. Use when the user runs /which-tool:quiz or asks "what should I use for X", "which plugin or skill helps with", "what would help with what I'm doing", "is there a plugin for", "recommend plugins/skills/MCP servers", or "what tools do I have".
 argument-hint: "[what you want to do, and/or links to plugin or skill pages]"
 allowed-tools: mcp__which-tool__ask mcp__which-tool__pick
-disallowed-tools: Read(**/.claude.json) Read(**/settings.json) Read(**/settings.local.json) Read(**/.mcp.json) Read(**/.env*) Read(**/.credentials.json) Read(~/.ssh/**) Read(~/.aws/**) Read(~/.config/gh/**) Read(~/.docker/config.json) Read(~/.netrc) Read(~/.npmrc) Read(~/.git-credentials)
+disallowed-tools: Read(//**/.claude.json*) Read(//**/settings.json) Read(//**/settings.local.json) Read(//**/managed-settings.json) Read(//**/remote-settings.json) Read(//**/.mcp.json) Read(//**/.env*) Read(//**/.credentials.json) Read(~/.ssh/**) Read(~/.gnupg/**) Read(~/.aws/**) Read(~/.azure/**) Read(~/.config/gcloud/**) Read(~/AppData/Roaming/gcloud/**) Read(~/.config/gh/**) Read(~/AppData/Roaming/GitHub CLI/**) Read(~/.kube/**) Read(~/.docker/config.json) Read(~/.okta/**) Read(~/.vault-token) Read(~/.terraformrc) Read(~/.terraform.d/credentials.tfrc.json) Read(~/.netrc) Read(~/.npmrc) Read(~/.git-credentials)
 ---
 
 # Which tool
@@ -42,6 +42,12 @@ Mac. Each
 line already carries the exact name to invoke. Add `--json` for structured
 output. Skills it marks *manual only* must be typed by the user; skills it
 marks *Claude-only* are not in the `/` menu and are used by asking in words.
+
+The script reads the config files it needs and prints names, never secret
+values. Until the user's next message, Claude Code refuses to open files that
+hold keys for you: settings files, `~/.claude.json`, `.mcp.json`, `.env`
+files, and SSH, cloud and other sign-in files. Don't look for another way in,
+such as a program that opens them.
 
 Then add what the script cannot see but you can, from your own context:
 
@@ -510,8 +516,11 @@ numbered order:
 - **Ready now:** start the first. If it is a skill Claude may invoke,
   invoke it with their goal and the relevant details from the
   conversation as the arguments. If it is manual only or a command, tell
-  them exactly what to type. For the other chosen tools, give the one-line
-  "How" for each, and offer the next one when the first is done.
+  them exactly what to type. If it has to read or change a file that holds
+  keys (setting up Claude Code, adding a key to `.env`), don't start it, since
+  those files stay closed until their next message (Step 1): tell them what to
+  type. For the other chosen tools, give the one-line "How" for each, and offer
+  the next one when the first is done.
 
 **Feedback link, once.** In the reply where you act on their choice (or
 answer `none`), before starting any tool, add one line inviting feedback.

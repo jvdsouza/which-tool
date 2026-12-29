@@ -105,12 +105,13 @@ is free until the plugin updates. The model gets no tools, and is told the
 plugin's text is data, not instructions.
 
 Where no pane can open, and when you ask in words ("does superpowers have an
-MCP server?"), the docs skill answers in the chat instead. While it runs,
+MCP server?"), the docs skill answers in the chat instead. In that turn,
 Claude Code itself, not just the skill's instructions, keeps Claude from using
-a shell or reading the files that hold your keys (`~/.claude.json`, settings
-files, `.mcp.json`, `.env` files, SSH and cloud credentials). The list of
-plugins is made before Claude sees the skill, by one fixed command that takes
-no input, so nothing you or a plugin's text could slip in reaches a shell.
+a shell or opening the files that usually hold your keys, anywhere on your
+computer (`~/.claude.json`, settings files, `.mcp.json`, `.env` files, SSH and
+cloud credentials). The list of plugins is made before Claude sees the skill,
+by one fixed command that takes no input, so nothing you or a plugin's text
+could slip in reaches a shell.
 
 ## How the quiz works
 
@@ -178,9 +179,12 @@ and host or command name only.
   settings, `~/.claude.json`, `.mcp.json`, skill, command and agent folders),
   printing only names and descriptions, and the files inside each plugin's own
   folder for the docs. A file that links outside a plugin's folder is skipped.
-  It never reads out or prints secret values, and it writes no files. Both
-  skills are blocked by Claude Code from reading files that hold keys in the
-  turn they run; the docs skill also gets no shell.
+  It never reads out or prints secret values, and it writes no files. In the
+  turn either skill runs, Claude Code refuses when Claude tries to open the
+  files that usually hold keys, anywhere on your computer, with its file tools
+  or a command such as `cat`. The docs skill gets no shell at all. The quiz
+  needs one for its scripts, and Claude Code can't check what a program started
+  there opens, so its instructions rule that out too.
 - **Fetches**, only when you ask the quiz to look beyond what you have
   installed (Anthropic's catalog, the web or links you paste), public files
   from `raw.githubusercontent.com` and `api.github.com`, without signing in.
