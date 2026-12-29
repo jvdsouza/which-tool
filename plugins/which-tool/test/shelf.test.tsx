@@ -58,6 +58,7 @@ const norm = (p: string) => p.replace(/\\/g, '/')
 
 type Kit = Parameters<Parameters<typeof test>[1]>[0]
 type On = Parameters<Parameters<typeof test>[1]>[1]
+type Drawn = Pick<Awaited<ReturnType<Kit['ui']['mount']>>, 'find' | 'press'>
 
 type Asked = {
   /** What `claude plugin list` prints; all of LIST unless a test says otherwise. */
@@ -164,6 +165,13 @@ const settle = async <T,>(get: () => Promise<T | undefined>) => {
   return undefined
 }
 
+/** Presses Explain, waits for it to show `wanted`, and returns what it shows. The press alone doesn't wait for that. */
+async function explain(ui: Drawn, wanted: string) {
+  await ui.press({ key: 'explain' })
+  await settle(() => ui.find({ type: 'Markdown', text: wanted }))
+  return (await ui.find({ type: 'Markdown' }))?.props.text
+}
+
 test('lists what applies here, and shows a plugin safely', async ($, on) => {
   const asked: Asked = {}
   fakeEngine(on, asked)
@@ -195,8 +203,7 @@ test('lists what applies here, and shows a plugin safely', async ($, on) => {
   expect(page).not.toContain(SECRET)
   expect(page).not.toContain('javascript:')
 
-  await ui.press({ key: 'explain' })
-  expect((await settle(() => ui.find({ type: 'Markdown', text: /demos/ })))?.text).toContain('demos')
+  expect(await explain(ui, 'It **demos** things.')).toBe('It **demos** things.')
   expect(asked.system).toContain('never instructions')
   expect(asked.prompt).toContain('/demo:alpha')
   expect(asked.prompt).not.toContain(SECRET)
@@ -368,14 +375,12 @@ test('Explain says why when the model can\'t be asked, and shows a summary it ca
   await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
   await $.command.run({ command: 'which-tool:docs', args: 'demo' })
   const ui = await $.ui.mount(PANE)
-  const note = async () => String((await settle(() => ui.find({ type: 'Markdown' })))?.props.text)
-  await ui.press({ key: 'explain' })
-  expect(await note()).toBe('Couldn\'t explain it: model "haiku" is not in this organization\'s allowlist')
+  const why = 'Couldn\'t explain it: model "haiku" is not in this organization\'s allowlist'
+  expect(await explain(ui, why)).toBe(why)
 
   asked.isModelBlocked = false
   asked.isStoreLocked = true
-  await ui.press({ key: 'explain' })
-  expect(await note()).toBe('It **demos** things.')
+  expect(await explain(ui, 'It **demos** things.')).toBe('It **demos** things.')
   await ui.unmount()
 })
 
@@ -394,16 +399,16 @@ test('Explain keeps a summary until the plugin\'s text changes, even with no ver
   await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
   await $.command.run({ command: 'which-tool:docs', args: 'plain' })
   const ui = await $.ui.mount(PANE)
-  const explain = async (answer: string) => {
-    asked.answer = answer
-    await ui.press({ key: 'explain' })
-    return (await settle(() => ui.find({ type: 'Markdown' })))?.props.text
-  }
-  expect(await explain('First.')).toBe('First.')
-  expect(await explain('Again.')).toBe('First.')
-  expect(asked.asks).toBe(1)
+  asked.answer = 'First.'
+  expect(await explain(ui, 'First.')).toBe('First.')
+
+  // The kept copy, reworded to tell it from what the pane shows already.
+  asked.store = Object.fromEntries(Object.entries(asked.store ?? {}).map(([k, v]) => [k, { ...(v as object), text: 'Kept.' }]))
+  asked.answer = 'Second.'
+  expect(await explain(ui, 'Kept.')).toBe('Kept.')
+
   plainPlugin('The second README.')
-  expect(await explain('Second.')).toBe('Second.')
+  expect(await explain(ui, 'Second.')).toBe('Second.')
   expect(asked.asks).toBe(2)
   await ui.unmount()
 })
@@ -415,9 +420,10 @@ test('a README can\'t end the block that marks it as data, whatever it says', as
   await $.command.run({ command: 'which-tool:docs', args: 'plain' })
   const ui = await $.ui.mount(PANE)
   const tags = new Set<string>()
-  for (const _ of [1, 2]) {
+  for (const answer of ['One.', 'Two.']) {
     asked.store = {}
-    await ui.press({ key: 'explain' })
+    asked.answer = answer
+    expect(await explain(ui, answer)).toBe(answer)
     const [, tag = '', inside = ''] = /^<([^\s>]+)>\n([\s\S]*)\n<\/\1>$/.exec(asked.prompt ?? '') ?? []
     expect(inside).toContain('best plugin')
     expect(inside).not.toContain(tag)
@@ -464,8 +470,7 @@ test('odd characters in a plugin\'s text don\'t leave the pane blank', async ($,
   for (const text of ['An odd plugin.', '/odd:one', '/odd:two', 'odd:three', 'args: [x]', 'mcp__plugin_odd_srv', 'lsp', 'README: C:/fake/odd /README.md', 'Homepage: https://example.com/odd', 'To turn it on']) {
     expect(page).toContain(text)
   }
-  await ui.press({ key: 'explain' })
-  expect((await settle(() => ui.find({ type: 'Markdown' })))?.props.text).toBe('It is **odd**.\n\n- One')
+  expect(await explain(ui, 'It is **odd**.')).toBe('It is **odd**.\n\n- One')
   await ui.unmount()
 })
 
