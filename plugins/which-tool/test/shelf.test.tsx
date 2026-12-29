@@ -1,9 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
+import { configFolder, layouts } from './layouts.mjs'
+
 const ROOT = 'C:/fake/demo'
 const SECRET = 'SECRET-VALUE-123'
 
-// A plugin folder, as the shelf would find it on disk.
+// The made-up disk: each file's text. A folder is whatever a path goes through.
 const FILES: Record<string, string> = {
   [`${ROOT}/.claude-plugin/plugin.json`]: JSON.stringify({
     name: 'demo',
@@ -20,21 +22,6 @@ const FILES: Record<string, string> = {
   [`${ROOT}/.mcp.json`]: JSON.stringify({ mcpServers: { srv: { command: 'x', env: { KEY: SECRET } } } }),
   [`${ROOT}/hooks/hooks.json`]: JSON.stringify({ hooks: { SessionStart: [{ hooks: [] }] } }),
   'C:/fake/off/.claude-plugin/plugin.json': JSON.stringify({ name: 'off', description: 'Turned off.' }),
-}
-const DIRS: Record<string, { name: string; kind: 'file' | 'dir' }[]> = {
-  [ROOT]: [
-    { name: '.claude-plugin', kind: 'dir' },
-    { name: 'skills', kind: 'dir' },
-    { name: 'commands', kind: 'dir' },
-    { name: 'agents', kind: 'dir' },
-    { name: 'hooks', kind: 'dir' },
-    { name: '.mcp.json', kind: 'file' },
-    { name: 'README.md', kind: 'file' },
-  ],
-  [`${ROOT}/skills`]: [{ name: 'alpha', kind: 'dir' }, { name: 'beta', kind: 'dir' }],
-  [`${ROOT}/commands`]: [{ name: 'run.md', kind: 'file' }, { name: 'README.md', kind: 'file' }],
-  [`${ROOT}/agents`]: [{ name: 'helper.md', kind: 'file' }],
-  'C:/fake/off': [{ name: '.claude-plugin', kind: 'dir' }],
 }
 // The README is a link to a config file outside the plugin.
 const LINKS: Record<string, string> = { [`${ROOT}/README.md`]: 'C:/Users/me/.claude.json' }
@@ -56,11 +43,23 @@ const PANE = {
 
 const norm = (p: string) => p.replace(/\\/g, '/')
 
+/** What's in a made-up folder. */
+function inFolder(paths: string[], dir: string) {
+  const kinds = new Map<string, 'file' | 'dir'>()
+  for (const p of paths) {
+    const [name = '', ...rest] = p.startsWith(`${dir}/`) ? p.slice(dir.length + 1).split('/') : []
+    if (name !== '') kinds.set(name, rest.length > 0 ? 'dir' : 'file')
+  }
+  return [...kinds].map(([name, kind]) => ({ name, kind }))
+}
+
 type Kit = Parameters<Parameters<typeof test>[1]>[0]
 type On = Parameters<Parameters<typeof test>[1]>[1]
 type Drawn = Pick<Awaited<ReturnType<Kit['ui']['mount']>>, 'find' | 'press'>
 
 type Asked = {
+  /** The disk; FILES unless a test says otherwise. */
+  files?: Record<string, string>
   /** What `claude plugin list` prints; all of LIST unless a test says otherwise. */
   list?: unknown[]
   /** What it prints to stderr. */
@@ -92,6 +91,8 @@ type Asked = {
 }
 
 function fakeEngine(on: On, asked: Asked) {
+  const files = asked.files ?? FILES
+  const paths = () => [...Object.keys(files), ...Object.keys(LINKS)]
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // Only the engine may answer with the new conversation's id, so here it is put off.
   on('session.load', () => ({ skip: 'no engine beneath a test' }))
@@ -136,15 +137,15 @@ function fakeEngine(on: On, asked: Asked) {
   on('fs.stat', (_, e) => {
     const p = norm(e.path)
     const real = LINKS[p] ?? p
-    const kind = DIRS[p] ? 'dir' : FILES[p] !== undefined || LINKS[p] ? 'file' : undefined
+    const kind = paths().includes(p) ? 'file' : inFolder(paths(), p).length > 0 ? 'dir' : undefined
     if (kind === undefined) throw new Error(`stat ${p} failed: ENOENT`)
     return { value: { kind, size: 1, mtimeMs: 0, isLink: LINKS[p] !== undefined, version: 1, realPath: real } }
   })
-  on('fs.list', (_, e) => ({ value: (DIRS[norm(e.path)] ?? []).map(x => ({ ...x, size: 0, mtimeMs: 0, isLink: false })) }))
+  on('fs.list', (_, e) => ({ value: inFolder(paths(), norm(e.path)).map(x => ({ ...x, size: 0, mtimeMs: 0, isLink: false })) }))
   on('fs.read', (_, e) => {
     const p = norm(e.path)
     if (LINKS[p]) throw new Error('the shelf must not read through a link')
-    const text = FILES[p]
+    const text = files[p]
     if (text === undefined) throw new Error(`read ${p} failed: ENOENT`)
     return { value: text }
   })
@@ -212,6 +213,43 @@ test('lists what applies here, and shows a plugin safely', async ($, on) => {
   expect(await settle(() => ui.find({ key: 'p-demo@m' }))).toBeDefined()
   await ui.unmount()
 })
+
+const CONFIG = 'C:/made-up/config'
+for (const [name, { as = name, loads }] of Object.entries(layouts)) {
+  test(`a plugin's page lists what Claude Code loads from it (${name})`, async ($, on) => {
+    const installPath = `${CONFIG}/plugins/cache/${name}-market/${name}/1.0.0`
+    fakeEngine(on, { files: configFolder(CONFIG), list: [{ id: `${name}@${name}-market`, scope: 'user', enabled: true, installPath }] })
+    await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+    await $.command.run({ command: 'which-tool:docs', args: name })
+    const ui = await $.ui.mount(PANE)
+    const button = await settle(async () => (await ui.find({ key: 'explain' })) ?? (await ui.find({ key: 'refresh' })))
+    expect(button?.key).toBe(loads === false ? 'refresh' : 'explain')
+    if (loads === false) return ui.unmount()
+    // A section is its title, then a row for each part, which starts with what to type or ask for.
+    const rows = async (kind: string) => {
+      const [, ...parts] = ((await ui.find({ key: `k-${kind}` }))?.children ?? []) as { children: unknown[] }[]
+      return parts.map(x => String(x.children[0])).sort()
+    }
+    expect({
+      skills: await rows('skill'),
+      commands: await rows('command'),
+      agents: await rows('agent'),
+      mcp: await rows('mcp'),
+      lsp: await rows('lsp'),
+    }).toEqual({
+      skills: [...(loads.skills ?? [])].sort(),
+      commands: [...(loads.commands ?? [])].sort(),
+      agents: [...(loads.agents ?? [])].sort(),
+      mcp: (loads.mcp ?? []).map(x => `mcp__plugin_${as}_${x}__*`).sort(),
+      lsp: [...(loads.lsp ?? [])].sort(),
+    })
+    const summary = (await ui.find({ type: 'Text', text: /^Inside: / }))?.text.split(/: | · /) ?? []
+    expect(summary.includes('hooks')).toBe(loads.hooks !== undefined)
+    expect(summary.includes('mod')).toBe(loads.mod === true)
+    for (const event of loads.hooks ?? []) expect(await ui.find({ type: 'Text', text: event })).toBeDefined()
+    await ui.unmount()
+  })
+}
 
 test('a turned-off plugin shows how to turn it on', async ($, on) => {
   fakeEngine(on, {})
@@ -300,7 +338,6 @@ test('opening a plugin and going back take the keyboard along, so it never lands
 test('part of a plugin\'s name opens it; its marketplace\'s name doesn\'t', async ($, on) => {
   const plugin = (id: string) => ({ id, scope: 'user', enabled: true, installPath: ROOT })
   FILES['C:/fake/helper/.claude-plugin/plugin.json'] = JSON.stringify({ name: 'code-helper' })
-  DIRS['C:/fake/helper'] = [{ name: '.claude-plugin', kind: 'dir' }]
   fakeEngine(on, { list: [plugin('demo@claude-tools'), { ...plugin('code-helper@other'), installPath: 'C:/fake/helper' }] })
   await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
@@ -389,7 +426,6 @@ function plainPlugin(readme: string) {
   const root = 'C:/fake/plain'
   FILES[`${root}/.claude-plugin/plugin.json`] = JSON.stringify({ name: 'plain', description: 'No version.' })
   FILES[`${root}/README.md`] = readme
-  DIRS[root] = [{ name: 'README.md', kind: 'file' }]
   return [{ id: 'plain@m', scope: 'user', enabled: true, installPath: root }]
 }
 
@@ -455,10 +491,6 @@ test('odd characters in a plugin\'s text don\'t leave the pane blank', async ($,
   FILES[`${root}/commands/two\u0085.md`] = part('two')
   FILES[`${root}/agents/three.md`] = part('three')
   FILES[`${root}/README.md`] = '# odd'
-  DIRS[root] = [{ name: 'README.md', kind: 'file' }]
-  DIRS[`${root}/skills`] = [{ name: 'one', kind: 'dir' }]
-  DIRS[`${root}/commands`] = [{ name: 'two\u0085.md', kind: 'file' }]
-  DIRS[`${root}/agents`] = [{ name: 'three.md', kind: 'file' }]
   const asked: Asked = { list: [{ id: 'odd@m', scope: odd('user'), enabled: false, installPath: root }], answer: odd('It is **odd**.\n\n- One') }
   fakeEngine(on, asked)
   await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })

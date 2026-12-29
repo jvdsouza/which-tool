@@ -28,6 +28,8 @@ export type PluginInfo = {
   homepage?: string
   repository?: string
   hookEvents: string[]
+  /** Whether it has code of its own that runs inside Claude Code. */
+  isMod: boolean
   parts: Part[]
 }
 

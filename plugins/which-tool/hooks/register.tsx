@@ -53,7 +53,7 @@ const PICK_DESCRIPTION = [
 ].join(' ')
 
 // Bump a shape when its value's fields change: a reload declines old values.
-const shelf = atom({ plugin: 'which-tool', key: 'shelf' } as const, { status: 'idle', plugins: [] } as Shelf, { shape: 'shelf-2' })
+const shelf = atom({ plugin: 'which-tool', key: 'shelf' } as const, { status: 'idle', plugins: [] } as Shelf, { shape: 'shelf-3' })
 const selected = atom({ plugin: 'which-tool', key: 'selected' } as const, '', { shape: 'selected-1' })
 const explanations = atom({ plugin: 'which-tool', key: 'explanations' } as const, {} as Record<string, Explanation>, { shape: 'explanations-1' })
 const docsSearch = atom({ plugin: 'which-tool', key: 'docsSearch' } as const, '', { shape: 'docs-search-1' })
@@ -120,6 +120,7 @@ async function wordsOf($: EngineInterface, p: PluginInfo) {
     `Plugin: ${p.id}`,
     `Description: ${p.description}`,
     `Hooks run on: ${p.hookEvents.join(', ') || 'none'}`,
+    p.isMod && 'It is a mod: it has code that runs inside Claude Code.',
     'Parts:',
     ...parts,
     readme && `README (start):\n${readme}`,
@@ -544,6 +545,9 @@ export const register: Register = on => {
           )}
           {p.hookEvents.length > 0 && (
             <Text><Text bold>Hooks</Text> <Text dimColor>run by themselves on: {p.hookEvents.join(', ')}</Text></Text>
+          )}
+          {p.isMod && (
+            <Text><Text bold>Mod</Text> <Text dimColor>has code that runs inside Claude Code, such as a pane, a command or a tool of its own.</Text></Text>
           )}
           <Box flexDirection="column">
             <Text bold>Docs</Text>

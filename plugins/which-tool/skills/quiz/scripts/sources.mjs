@@ -17,7 +17,8 @@
 // or other secret is read or sent.
 
 import path from "node:path";
-import { appliesIn, claudeConfig, frontmatter, installedPluginEntries, isObj, listDir, readJson } from "./lib.mjs";
+import { frontmatter, installHere, isObj, looseParts, pluginReader } from "../../../shared/plugin-parts.mjs";
+import { claudeConfig, installedPluginEntries, nodeFiles, readJson } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
 const flags = new Set(["--anthropic", "--json"]);
@@ -46,8 +47,8 @@ const cleanText = (s, max = MAX_DESC) => {
   return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 };
 // cleanLabel: cleanText for short labels printed unquoted, which also can't
-// carry the brackets, parentheses or colons that the output's own markers use.
-const cleanLabel = (s, max) => cleanText(String(s ?? "").replace(/[()[\]:]/g, " "), max);
+// carry the brackets, colons or quotes that the output's own markers use.
+const cleanLabel = (s, max) => cleanText(String(s ?? "").replace(/[()[\]:"]/g, " "), max);
 // quoted: cleanText in double quotes, for descriptions, so they read as quoted data.
 const quoted = (s) => `"${cleanText(s).replace(/"/g, "'")}"`;
 const str = (v) => (typeof v === "string" ? v : undefined);
@@ -110,17 +111,16 @@ const sameNameInstalled = (plugin) => ({ state: "same-name", note: `a skill with
 // Plugin id -> HERE or ELSEWHERE. Skill name -> HERE (a user skill) or SAME_NAME.
 const installState = new Map();
 const installedSkills = new Map();
-for (const [id, entries] of installedPluginEntries(CLAUDE_DIR)) {
-  const applying = entries.filter((e) => appliesIn(e, process.cwd()));
-  installState.set(id, applying.length ? INSTALLED_HERE : INSTALLED_ELSEWHERE);
-  for (const e of applying) {
-    if (typeof e.installPath !== "string") continue;
-    for (const { name: skill } of listDir(path.join(e.installPath, "skills"))) {
-      if (!installedSkills.has(skill)) installedSkills.set(skill, sameNameInstalled(id.split("@")[0]));
-    }
+const readPlugin = pluginReader(nodeFiles);
+for (const [id, installs] of installedPluginEntries(CLAUDE_DIR)) {
+  const here = installHere(installs, process.cwd());
+  installState.set(id, here ? INSTALLED_HERE : INSTALLED_ELSEWHERE);
+  const plugin = here && (await readPlugin({ id, installPath: here.installPath }));
+  for (const { name } of plugin?.skills ?? []) {
+    if (!installedSkills.has(name)) installedSkills.set(name, sameNameInstalled(plugin.name));
   }
 }
-for (const { name: skill } of listDir(path.join(CLAUDE_DIR, "skills"))) installedSkills.set(skill, INSTALLED_HERE);
+for (const { name } of (await looseParts(nodeFiles, CLAUDE_DIR)).skills) installedSkills.set(name, INSTALLED_HERE);
 const stateByName = new Map([...installState].map(([id, st]) => [id.split("@")[0], st]));
 
 const knownMarketplaces = readJson(path.join(CLAUDE_DIR, "plugins", "known_marketplaces.json"));

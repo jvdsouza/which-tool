@@ -1,28 +1,24 @@
-// Builds the shelf: which plugins apply in a folder, and what each holds.
+// Builds the docs pane's list: which plugins apply in a folder, and what each
+// holds.
 //
 // What it reads, and nothing else: the output of `claude plugin list --json`
-// (only id, scope, enabled, projectPath, installPath and the names of its MCP
-// servers are kept; the rest, MCP server settings included, is dropped unread), and files inside each
-// plugin's install folder. A file or folder that is a link pointing outside
-// that folder is skipped, so a plugin can't point the shelf at your config.
-// Of a plugin's .mcp.json and .lsp.json only the server names are kept.
+// (only ids, scopes, on or off, folders and the names of MCP servers are kept;
+// the rest, MCP server settings included, is dropped unread), Claude Code's
+// lists of what's installed and from which marketplace, and files inside each
+// plugin's folder. A file or folder that is a link pointing outside that
+// folder is skipped, so a plugin can't point the pane at your config. Of a
+// plugin's MCP and LSP servers only the names are kept.
 
 import type { EngineInterface } from 'claude-code'
 
+import { asList, installHere, isObj, pluginReader, toolPart } from '../shared/plugin-parts.mjs'
+import type { FoundPart, FoundPlugin } from '../shared/plugin-parts.mjs'
 import type { Part, PluginInfo } from '../types'
 import { line } from './text'
 
-type $ = EngineInterface
-
 const MAX_DESC = 300
-const MAX_MD_BYTES = 16384
 
-// Claude Code builds MCP tool names with anything outside [A-Za-z0-9_-] as "_".
-const toolPart = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, '_')
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
-const isObj = (v: unknown): v is Record<string, unknown> =>
-  v !== null && typeof v === 'object' && !Array.isArray(v)
-const asList = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? [] : [v])
 
 /** A manifest link, kept only if it's a plain web address. */
 export const webLink = (v: unknown) => {
@@ -30,44 +26,7 @@ export const webLink = (v: unknown) => {
   return /^https?:\/\/\S+$/i.test(u) ? u.slice(0, 200) : undefined
 }
 
-const isWindowsPath = (p: string) => /^[A-Za-z]:[\\/]/.test(p)
-const norm = (p: string) => {
-  const s = p.replace(/\\/g, '/').replace(/\/+$/, '')
-  return isWindowsPath(p) ? s.toLowerCase() : s
-}
-export const isWithin = (child: string, parent: string) => {
-  const c = norm(child)
-  const p = norm(parent)
-  return c === p || c.startsWith(`${p}/`)
-}
-const join = (base: string, ...rest: string[]) => {
-  const sep = base.includes('\\') && !base.includes('/') ? '\\' : '/'
-  const parts = rest.flatMap(r => r.split(/[\\/]+/)).filter(x => x !== '' && x !== '.')
-  return [base.replace(/[\\/]+$/, ''), ...parts].join(sep)
-}
-
-/** The `---` block at the top of a Markdown file, as flat key: value pairs. */
-export function frontmatter(text: string): Record<string, string> {
-  const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (!m) return {}
-  const out: Record<string, string> = {}
-  const lines = (m[1] ?? '').split(/\r?\n/)
-  for (let i = 0; i < lines.length; i++) {
-    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(lines[i] ?? '')
-    const key = kv?.[1]
-    if (kv === null || key === undefined) continue
-    let value = (kv[2] ?? '').trim()
-    if (value === '' || /^[>|][+-]?$/.test(value)) {
-      const more: string[] = []
-      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1] ?? '')) more.push((lines[++i] ?? '').trim())
-      value = more.join(' ')
-    }
-    out[key] = value.replace(/^(["'])([\s\S]*)\1$/, '$2')
-  }
-  return out
-}
-
-/** Keeps only the fields the shelf needs from `claude plugin list --json`. */
+/** Keeps only the fields the pane needs from `claude plugin list --json`. */
 export type ListEntry = {
   id: string
   scope: string
@@ -92,184 +51,79 @@ export function parsePluginList(stdout: string): ListEntry[] {
     .filter(x => x.id !== '' && !x.id.endsWith('@builtin'))
 }
 
-/** One install per plugin that applies in `cwd`, a project's own first. */
-export function applicable(entries: ListEntry[], cwd: string): ListEntry[] {
-  const byId = new Map<string, ListEntry>()
-  for (const e of entries) {
-    if (e.installPath === undefined) continue
-    if (e.projectPath !== undefined && !isWithin(cwd, e.projectPath)) continue
-    const had = byId.get(e.id)
-    if (had === undefined || (had.projectPath === undefined && e.projectPath !== undefined)) byId.set(e.id, e)
-  }
-  return [...byId.values()]
+/** The one install of each plugin that counts in `cwd`. */
+export function applicable(entries: ListEntry[], cwd: string) {
+  const byId = new Map<string, ListEntry[]>()
+  for (const e of entries) byId.set(e.id, [...(byId.get(e.id) ?? []), e])
+  return [...byId.values()].flatMap(installs => installHere(installs, cwd) ?? [])
 }
 
-/** Reads one plugin's folder. Every path is checked to stay inside it. */
-export async function scanPlugin($: $, entry: ListEntry): Promise<PluginInfo | undefined> {
-  const root = entry.installPath ?? ''
-  const rootStat = await $.fs.stat(root, { resolve: true }).catch(() => undefined)
-  const realRoot = rootStat?.realPath
-  if (realRoot === undefined || rootStat?.kind !== 'dir') return undefined
+const notesOf = (fields: FoundPart['fields']) =>
+  [
+    fields['disable-model-invocation'] === 'true' && 'manual only: you type it',
+    fields['user-invocable'] === 'false' && 'Claude-only: ask for it in words',
+    fields['argument-hint'] && `args: ${line(fields['argument-hint'], 80)}`,
+  ].filter((x): x is string => typeof x === 'string')
 
-  const own = async (p: string, kind: 'file' | 'dir') => {
-    const s = await $.fs.stat(p, { resolve: true }).catch(() => undefined)
-    return s?.realPath !== undefined && s.kind === kind && isWithin(s.realPath, realRoot)
-  }
-  const readOwn = async (p: string, length = MAX_MD_BYTES) =>
-    (await own(p, 'file')) ? String(await $.fs.read(p, { length }).catch(() => '')) : undefined
-  const readJson = async (p: string): Promise<unknown> => {
-    const text = await readOwn(p, 1048576)
-    try {
-      return text === undefined ? undefined : JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  }
-  const list = async (dir: string) =>
-    (await own(dir, 'dir')) ? await $.fs.list(dir).catch(() => []) : []
-  const rel = (p: unknown) =>
-    typeof p === 'string' ? join(root, p.replace('${CLAUDE_PLUGIN_ROOT}', '')) : undefined
-
-  const manifest = await readJson(join(root, '.claude-plugin', 'plugin.json'))
-  const m = isObj(manifest) ? manifest : {}
-  const pluginName = line(m.name) || (entry.id.split('@')[0] ?? entry.id)
-
-  const parts: Part[] = []
-  /** Adds a part, its text cleaned: its maker wrote it, and the pane must draw it. */
-  const add = (kind: Part['kind'], name: string, invoke: string, description = '', notes: string[] = []) =>
-    parts.push({ kind, name: line(name), invoke: line(invoke), description: line(description, MAX_DESC), notes })
-  const notesOf = (fm: Record<string, string>) =>
-    [
-      fm['disable-model-invocation'] === 'true' && 'manual only: you type it',
-      fm['user-invocable'] === 'false' && 'Claude-only: ask for it in words',
-      fm['argument-hint'] && `args: ${line(fm['argument-hint'], 80)}`,
-    ].filter((x): x is string => typeof x === 'string')
-
-  // Skills: folders holding SKILL.md under skills/ and under any folder the
-  // manifest names (which may be one skill's own folder).
-  const skillRoots = [join(root, 'skills'), ...asList(m.skills).map(rel)].filter((x): x is string => !!x)
-  const seen = new Set<string>()
-  for (const dir of skillRoots) {
-    const self = join(dir, 'SKILL.md')
-    const candidates = (await own(self, 'file'))
-      ? [self]
-      : (await list(dir)).filter(e => e.kind !== 'file').map(e => join(dir, e.name, 'SKILL.md'))
-    for (const file of candidates) {
-      if (seen.has(norm(file))) continue
-      const text = await readOwn(file)
-      if (text === undefined) continue
-      seen.add(norm(file))
-      const fm = frontmatter(text)
-      const name = fm.name || file.split(/[\\/]/).slice(-2)[0] || 'skill'
-      add('skill', name, `/${pluginName}:${name}`, fm.description, notesOf(fm))
-    }
-  }
-
-  // Commands: Markdown files under commands/ (README files aside).
-  const commandRoots = [join(root, 'commands'), ...asList(m.commands).map(rel)].filter((x): x is string => !!x)
-  const walk = async (dir: string, depth: number): Promise<string[]> => {
-    if (depth > 3) return []
-    const out: string[] = []
-    for (const e of await list(dir)) {
-      const p = join(dir, e.name)
-      if (e.kind === 'dir' || e.isLink) out.push(...(await walk(p, depth + 1)))
-      if ((e.kind === 'file' || e.isLink) && /\.md$/i.test(e.name) && !/^readme\.md$/i.test(e.name)) out.push(p)
-    }
-    return out
-  }
-  for (const dir of commandRoots) {
-    for (const file of await walk(dir, 0)) {
-      const text = await readOwn(file)
-      if (text === undefined) continue
-      const fm = frontmatter(text)
-      const name = file.split(/[\\/]/).pop()!.replace(/\.md$/i, '')
-      add('command', name, `/${pluginName}:${name}`, fm.description, notesOf(fm))
-    }
-  }
-
-  // Agents: Markdown files directly under agents/.
-  const agentRoots = [join(root, 'agents'), ...asList(m.agents).map(rel)].filter((x): x is string => !!x)
-  for (const dir of agentRoots) {
-    for (const e of await list(dir)) {
-      if (!/\.md$/i.test(e.name) || /^readme\.md$/i.test(e.name)) continue
-      const text = await readOwn(join(dir, e.name))
-      if (text === undefined) continue
-      const fm = frontmatter(text)
-      const name = fm.name || e.name.replace(/\.md$/i, '')
-      add('agent', name, `${pluginName}:${name}`, fm.description)
-    }
-  }
-
-  // MCP and LSP servers: names only, never their settings.
-  const serverNames = async (key: 'mcpServers' | 'lspServers', file: string) => {
-    const names = new Set<string>()
-    const add = (v: unknown) => {
-      const o = isObj(v) && isObj(v[key]) ? v[key] : v
-      if (isObj(o)) Object.keys(o).forEach(k => names.add(k))
-    }
-    add(await readJson(join(root, file)))
-    const declared = m[key]
-    if (typeof declared === 'string') add(await readJson(rel(declared) ?? ''))
-    else if (isObj(declared)) add(declared)
-    return [...names]
-  }
-  const mcpNames = new Set([...(await serverNames('mcpServers', '.mcp.json')), ...entry.mcpServerNames])
-  for (const s of mcpNames) add('mcp', s, `mcp__plugin_${toolPart(pluginName)}_${toolPart(s)}__*`)
-  for (const s of await serverNames('lspServers', '.lsp.json')) {
-    add('lsp', s, '', 'Code intelligence while Claude edits files in its language.')
-  }
-
-  // Hooks: just the events they run on.
-  const hookEvents = new Set<string>()
-  const addHooks = (v: unknown) => {
-    const o = isObj(v) && isObj(v.hooks) ? v.hooks : v
-    if (isObj(o)) Object.keys(o).filter(k => /^[A-Z]\w+$/.test(k)).forEach(k => hookEvents.add(k))
-  }
-  addHooks(await readJson(join(root, 'hooks', 'hooks.json')))
-  if (typeof m.hooks === 'string') addHooks(await readJson(rel(m.hooks) ?? ''))
-  else addHooks(m.hooks)
-
-  const readmeEntry = (await list(root)).find(e => /^readme(\.(md|markdown|txt))?$/i.test(e.name))
-  const readmePath = readmeEntry ? join(root, readmeEntry.name) : undefined
-  const readme = readmePath !== undefined && (await own(readmePath, 'file')) ? readmePath : undefined
-  const repo = m.repository
-
+/** A plugin as the pane shows it, with its text cleaned: its maker wrote it, and the pane must draw it. */
+function forPane(entry: ListEntry, p: FoundPlugin): PluginInfo {
+  const part = (kind: Part['kind'], name: string, invoke: string, description = '', notes: string[] = []): Part =>
+    ({ kind, name: line(name), invoke: line(invoke), description: line(description, MAX_DESC), notes })
+  const found = (kind: Part['kind'], list: FoundPart[]) => list.map(x => part(kind, x.name, x.invoke, x.description, notesOf(x.fields)))
+  const mcpNames = new Set([...Object.keys(p.mcpServers), ...entry.mcpServerNames])
+  const repo = p.about.repository
   return {
     id: entry.id,
-    name: pluginName,
-    version: line(m.version) || undefined,
+    name: line(p.name),
+    version: line(p.about.version) || undefined,
     scope: entry.scope,
     isEnabled: entry.isEnabled,
-    description: line(m.description, 600),
-    installPath: root,
-    readme,
-    homepage: webLink(m.homepage),
+    description: line(p.about.description, 600),
+    installPath: p.root,
+    readme: p.readme,
+    homepage: webLink(p.about.homepage),
     repository: webLink(isObj(repo) ? repo.url : repo),
-    hookEvents: [...hookEvents],
-    parts,
+    hookEvents: p.hookEvents,
+    isMod: p.isMod,
+    parts: [
+      ...found('skill', p.skills),
+      ...found('command', p.commands),
+      ...found('agent', p.agents),
+      ...[...mcpNames].map(s => part('mcp', s, `mcp__plugin_${toolPart(p.name)}_${toolPart(s)}__*`)),
+      ...Object.keys(p.lspServers).map(s => part('lsp', s, '', 'Code intelligence while Claude edits files in its language.')),
+    ],
   }
 }
 
 /** The plugins that apply in `cwd`, enabled ones first. */
-export async function buildShelf($: $, cwd: string, claude: string): Promise<PluginInfo[]> {
+export async function buildShelf($: EngineInterface, cwd: string, claude: string): Promise<PluginInfo[]> {
   // Run in the session's folder: the list says on or off for the folder it runs in.
   const run = await $.process.run([claude, 'plugin', 'list', '--json'], { cwd, timeoutMs: 60000 })
   if (run.exitCode !== 0) throw new Error(line(run.stderr, 200) || `claude plugin list exited ${run.exitCode}`)
-  const entries = applicable(parsePluginList(run.stdout), cwd)
-  const found = await Promise.all(entries.map(e => scanPlugin($, e).catch(() => undefined)))
+  const read = pluginReader({
+    stat: (path, options) => $.fs.stat(path, options),
+    list: path => $.fs.list(path),
+    read: async (path, options) => String(await $.fs.read(path, options)),
+  })
+  const found = await Promise.all(
+    applicable(parsePluginList(run.stdout), cwd).map(async e => {
+      const p = await read(e).catch(() => undefined)
+      return p && forPane(e, p)
+    }),
+  )
   return found
     .filter((p): p is PluginInfo => p !== undefined)
     .sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name))
 }
 
 /** Reads a plugin's README for the Explain button: its first part only. */
-export async function readmeHead($: $, p: PluginInfo): Promise<string> {
+export async function readmeHead($: EngineInterface, p: PluginInfo): Promise<string> {
   if (p.readme === undefined) return ''
   const text = String(await $.fs.read(p.readme, { length: 24000 }).catch(() => ''))
   return text.split(/\r?\n/).slice(0, 150).join('\n')
 }
 
-/** "15 skills · 2 agents · hooks · MCP server" */
+/** "15 skills · 2 agents · hooks · mod · MCP server" */
 export function inside(p: PluginInfo): string {
   const count = (k: Part['kind']) => p.parts.filter(x => x.kind === k).length
   const n = (k: Part['kind'], one: string) => {
@@ -281,6 +135,7 @@ export function inside(p: PluginInfo): string {
     n('command', 'command'),
     n('agent', 'agent'),
     p.hookEvents.length > 0 && 'hooks',
+    p.isMod && 'mod',
     count('mcp') > 0 && 'MCP server',
     count('lsp') > 0 && 'LSP server',
   ]
