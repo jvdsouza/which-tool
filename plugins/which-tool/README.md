@@ -92,11 +92,12 @@ numbers.
 This opens the docs pane: every plugin that applies in your folder, turned-off
 ones included, with what's inside each. Pick one to see its skills, commands,
 agents, MCP and LSP servers and hooks, each with the exact name to type or ask
-for, which skills only you can type, where its README and homepage are, and
-the command to turn it on if it's off. **Search** at the top right filters the
-list, and a plugin's parts once you're in it. Esc, or `/which-tool:docs`
-again, closes it. Opening it starts no model turn: Claude only gets a one-line
-note that the pane answered.
+for, which skills only you can type, whether it's a mod, where its README and
+homepage are, and the command to turn it on if it's off. A plugin that Claude
+Code can't load is listed too, with the reason. **Search** at the top right
+filters the list, and a plugin's parts once you're in it. Esc, or
+`/which-tool:docs` again, closes it. Opening it starts no model turn: Claude
+only gets a one-line note that the pane answered.
 
 **Explain** asks a small model (Haiku) for a short plain-words summary of the
 plugin, from its description, its parts and the start of its README. It's the
@@ -105,13 +106,15 @@ is free until the plugin's own text changes. The model gets no tools, and is
 told the plugin's text is data, not instructions.
 
 Where no pane can open, and when you ask in words ("does superpowers have an
-MCP server?"), the docs skill answers in the chat instead. In that turn,
-Claude Code itself, not just the skill's instructions, keeps Claude from using
-a shell or opening the files that usually hold your keys, anywhere on your
-computer (`~/.claude.json`, settings files, `.mcp.json`, `.env` files, SSH and
-cloud credentials). The list of plugins is made before Claude sees the skill,
-by one fixed command that takes no input, so nothing you or a plugin's text
-could slip in reaches a shell.
+MCP server?"), the docs skill answers in the chat instead. It asks a tool of
+this plugin, `mcp__which-tool__describe`, which reads your plugins the way the
+pane does, so both give the same names. The tool only reads, and all it takes
+is a plugin's name, which it looks up in your own list, so nothing you or a
+plugin's text could slip in reaches a shell. In that turn, Claude Code itself,
+not just the skill's instructions, keeps Claude from using a shell or opening
+the files that usually hold your keys, anywhere on your computer
+(`~/.claude.json`, settings files, `.mcp.json`, `.env` files, SSH and cloud
+credentials).
 
 ## How the quiz works
 
@@ -120,10 +123,11 @@ could slip in reaches a shell.
    `~/.claude.json` and `.mcp.json`, and lists every plugin with its skills,
    commands, agents, MCP and LSP servers, plus standalone skills, commands,
    agents and MCP servers, your platform, and signals about the current
-   project. Off macOS it flags tools that may need a Mac. Claude adds what it
-   can see in-session (claude.ai connectors, built-ins) and checks each item
-   against the live session: ready, not loaded, needs sign-in, or still
-   connecting.
+   project. It works out what a plugin holds, and what each part is called, by
+   the same rules as the docs (`shared/plugin-parts.mjs`). Off macOS it flags
+   tools that may need a Mac. Claude adds what it can see in-session
+   (claude.ai connectors, built-ins) and checks each item against the live
+   session: ready, not loaded, needs sign-in, or still connecting.
 2. **Session context.** Claude reads the conversation so far: what you asked
    for, files touched, commands and errors, git state, and tools already in
    use. From that it works out your current task and likely next steps.
@@ -170,21 +174,23 @@ and host or command name only.
 ## What it runs, reads and sends
 
 - **Runs** the Node scripts in `skills/quiz/scripts/` when the quiz runs, and
-  `claude plugin list --json` when the docs skill or pane needs the plugin
-  list. It's also a mod: a TypeScript hooks module (`hooks/`) that Claude Code
-  loads to draw the panes and answer the two tools the quiz calls
-  (`mcp__which-tool__ask`, `mcp__which-tool__pick`). Those only show what
-  Claude gives them and hand back what you choose.
-- **Reads** Claude Code's own config to list your tools (installed plugins,
-  settings, `~/.claude.json`, `.mcp.json`, skill, command and agent folders),
-  printing only names and descriptions, and the files inside each plugin's own
-  folder for the docs. A file that links outside a plugin's folder is skipped.
-  It never reads out or prints secret values, and it writes no files. In the
-  turn either skill runs, Claude Code refuses when Claude tries to open the
-  files that usually hold keys, anywhere on your computer, with its file tools
-  or a command such as `cat`. The docs skill gets no shell at all. The quiz
-  needs one for its scripts, and Claude Code can't check what a program started
-  there opens, so its instructions rule that out too.
+  `claude plugin list --json` when the docs, in the pane or the chat, need the
+  plugin list. It's also a mod: a TypeScript hooks module (`hooks/`) that
+  Claude Code loads to draw the panes and answer three tools that Claude calls.
+  `mcp__which-tool__ask` and `mcp__which-tool__pick` show what Claude gives
+  them and hand back what you choose. `mcp__which-tool__describe` tells Claude
+  what your plugins hold, and only reads.
+- **Reads** Claude Code's own config to list your tools (installed plugins, the
+  marketplaces you added and their catalogs, settings, `~/.claude.json`,
+  `.mcp.json`, skill, command and agent folders), printing only names and
+  descriptions, and the files inside each plugin's own folder. A file that
+  links outside a plugin's folder is skipped. It never reads out or prints
+  secret values, and it writes no files. In the turn either skill runs, Claude
+  Code refuses when Claude tries to open the files that usually hold keys,
+  anywhere on your computer, with its file tools or a command such as `cat`.
+  The docs skill gets no shell at all. The quiz needs one for its scripts, and
+  Claude Code can't check what a program started there opens, so its
+  instructions rule that out too.
 - **Fetches**, only when you ask the quiz to look beyond what you have
   installed (Anthropic's catalog, the web or links you paste), public files
   from `raw.githubusercontent.com` and `api.github.com`, without signing in.
@@ -236,7 +242,6 @@ Run the inventory on its own to see what the quiz works from (needs Node 18+):
 node skills/quiz/scripts/inventory.mjs            # readable list
 node skills/quiz/scripts/inventory.mjs --json     # structured
 node skills/quiz/scripts/inventory.mjs --cwd ../some-project
-node skills/quiz/scripts/inventory.mjs --docs     # plugins only, with where their docs are
 
 node skills/quiz/scripts/sources.mjs --anthropic --match "pdf slides"
 node skills/quiz/scripts/sources.mjs owner/repo https://github.com/owner/repo/tree/main/skills/x
@@ -247,21 +252,29 @@ marketplace catalog are listed through GitHub's API, which allows 60 requests
 an hour without sign-in; past that it says so and asks you to try later.
 
 Check it with `claude plugin validate .`, and test it with
-`claude plugin test .` (the panes) and `node --test test/skills.test.mjs` (the
-skills' key-file block and the inventory).
+`claude plugin test .` (the panes and the tools) and
+`node --test "test/*.test.mjs"` (the scripts and the skills; Node 21 or later).
+
+What Claude Code loads from a plugin, and what it calls each part, isn't all
+written down anywhere, so `test/layouts.mjs` has a made-up plugin for each
+rule, with the names Claude Code really gives its parts. The tests read them,
+and `node test/check-layouts.mjs` checks them against the Claude Code on your
+machine. Run it after a Claude Code update.
 
 ## Layout
 
 ```
 .claude-plugin/plugin.json        plugin manifest
+shared/plugin-parts.mjs           what a plugin holds and what each part is called
 skills/quiz/SKILL.md              the quiz and recommendation flow
 skills/quiz/scripts/inventory.mjs dependency-free inventory scanner
 skills/quiz/scripts/sources.mjs   reads GitHub catalogs, plugins and skills
 skills/quiz/scripts/feedback.mjs  builds the optional feedback link (sends nothing)
 skills/docs/SKILL.md              plain-words docs for each plugin, in the chat
-hooks/register.tsx                the mod: the panes, the two quiz tools, /which-tool:docs
+hooks/register.tsx                the mod: the panes, its three tools, /which-tool:docs
 hooks/quiz.ts                     the quiz pane: questions and the checklist
-hooks/scan.ts                     reads each plugin's folder for the docs pane
+hooks/scan.ts                     lists the plugins that apply in your folder, for the docs
+hooks/describe.ts                 the tool that the docs in the chat answer from
 hooks/text.ts                     cleans text so a pane can draw it
 types/index.d.ts                  the mod's state and tool inputs
 test/                             the tests

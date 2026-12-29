@@ -8,13 +8,18 @@ to its maker. Your answers go to Claude, like anything else you tell it.
 own config files (installed plugins, settings, `~/.claude.json`, `.mcp.json`,
 and your skill, command and agent folders) and prints only names and
 descriptions; secret values are never read out or printed. The docs, in the
-chat or the pane, use the ids, scopes and folders that
-`claude plugin list --json` prints, and the files inside each plugin's own
-folder: its manifest, skill, command and agent files, hooks file and README.
-The docs pane skips any file that links outside a plugin's folder, and keeps
-only server names from `.mcp.json` and `.lsp.json`. What it reads goes only
-into your own Claude Code session, which your model provider processes as it
-does the rest of your conversation.
+chat or the pane, use what `claude plugin list --json` prints: ids, scopes,
+folders, whether a plugin is on, and why one didn't load. For both, it also
+reads Claude Code's lists of the marketplaces you added and what each of them
+says about your plugins, and the files inside each plugin's own folder: its
+manifest, skill, command and agent files, hooks file and README. It skips any
+file that links outside a plugin's folder. The docs keep only server names from
+`.mcp.json` and `.lsp.json`.
+
+What it reads goes only into your own Claude Code session, which your model
+provider processes as it does the rest of your conversation. When the docs
+answer in the chat, that's what the pane would show, plus the start of the
+README of the plugin you ask about (its first 150 lines).
 
 **Your keys.** In the turn the quiz or docs skill runs, Claude Code itself
 refuses when Claude tries to open the files that usually hold keys, anywhere

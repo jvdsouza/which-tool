@@ -102,8 +102,9 @@ folder, turned-off ones included. Pick one to see:
 - its skills, commands, agents, MCP and LSP servers and hooks;
 - the exact name to type or ask for, for each one;
 - which skills only you can type;
+- whether it's a mod, with code that runs inside Claude Code;
 - where its README and homepage are;
-- how to turn it on, if it's off.
+- how to turn it on, if it's off, or why Claude Code can't load it.
 
 **Search** at the top right filters the list, and a plugin's parts once
 you're in it. **Explain** gives a short plain-words summary from a small

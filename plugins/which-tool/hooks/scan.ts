@@ -4,10 +4,10 @@
 // What it reads, and nothing else: the output of `claude plugin list --json`
 // (only ids, scopes, on or off, folders, why a plugin didn't load and the names
 // of MCP servers are kept; the rest, MCP server settings included, is dropped
-// unread), Claude Code's lists of what's installed and from which marketplace, and files inside each
-// plugin's folder. A file or folder that is a link pointing outside that
-// folder is skipped, so a plugin can't point the pane at your config. Of a
-// plugin's MCP and LSP servers only the names are kept.
+// unread), Claude Code's lists of what's installed and of your marketplaces,
+// and files inside each plugin's folder. A file or folder that is a link
+// pointing outside that folder is skipped, so a plugin can't point the pane at
+// your config. Of a plugin's MCP and LSP servers only the names are kept.
 
 import type { EngineInterface } from 'claude-code'
 
