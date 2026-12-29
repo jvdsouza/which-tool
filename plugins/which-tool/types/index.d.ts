@@ -110,6 +110,7 @@ declare module 'claude-code' {
       title?: string
       items: { label: string; detail?: string; group?: string; mark?: PickMark; note?: string }[]
     }
+    'mcp__which-tool__describe': { plugin?: string }
   }
   interface PluginState {
     'which-tool': {

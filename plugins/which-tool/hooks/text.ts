@@ -5,6 +5,9 @@
 /** The text with each run of refused characters as one space. */
 export const drawable = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+/g, ' ')
 
+/** Why something failed, on one line, without the "which-tool: $.model.complete: " the app puts before its reasons. */
+export const reasonOf = (err: unknown) => line(err instanceof Error ? err.message : String(err)).replace(/^(which-tool: )?\$\.[\w.]+: /, '')
+
 /** One line of drawable text, at most `max` long; '' for anything but text. */
 export function line(v: unknown, max = Infinity) {
   const s = typeof v === 'string' ? drawable(v).replace(/\s+/g, ' ').trim() : ''

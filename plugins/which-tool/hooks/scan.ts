@@ -113,9 +113,11 @@ const notLoaded = ({ id, scope, isEnabled, installPath = '', problem }: ListEntr
   problem: problem ?? 'its folder is gone, or its marketplace no longer lists it.',
 })
 
-/** The plugins that apply in `cwd`, enabled ones first. */
-export async function buildShelf($: EngineInterface, cwd: string, claude: string): Promise<PluginInfo[]> {
-  // Run in the session's folder: the list says on or off for the folder it runs in.
+/** The plugins that apply in the session's folder, enabled ones first, and the installs that count only in other projects. */
+export async function buildShelf($: EngineInterface): Promise<{ plugins: PluginInfo[]; elsewhere: ListEntry[] }> {
+  const claude = (await $.env.get('CLAUDE_CODE_EXECPATH')) || 'claude'
+  // Asked every time: /cd moves the session to another folder. The list says on or off for the folder it runs in.
+  const cwd = await $.session.root()
   const run = await $.process.run([claude, 'plugin', 'list', '--json'], { cwd, timeoutMs: 60000 })
   if (run.exitCode !== 0) throw new Error(line(run.stderr, 200) || `claude plugin list exited ${run.exitCode}`)
   const read = pluginReader({
@@ -123,21 +125,25 @@ export async function buildShelf($: EngineInterface, cwd: string, claude: string
     list: path => $.fs.list(path),
     read: async (path, options) => String(await $.fs.read(path, options)),
   })
-  const found = await Promise.all(
-    applicable(parsePluginList(run.stdout), cwd).map(async e => {
+  const entries = parsePluginList(run.stdout)
+  const plugins = await Promise.all(
+    applicable(entries, cwd).map(async e => {
       const p = await read(e).catch(() => undefined)
       return p ? forPane(e, p) : notLoaded(e)
     }),
   )
-  return found.sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name))
+  plugins.sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name))
+  return { plugins, elsewhere: entries.filter(e => !plugins.some(p => p.id === e.id)) }
 }
 
-/** Reads a plugin's README for the Explain button: its first part only. */
+/** The first part of a plugin's README. */
 export async function readmeHead($: EngineInterface, p: PluginInfo): Promise<string> {
   if (p.readme === undefined) return ''
   const text = String(await $.fs.read(p.readme, { length: 24000 }).catch(() => ''))
   return text.split(/\r?\n/).slice(0, 150).join('\n')
 }
+
+export const countHere = (plugins: PluginInfo[]) => (plugins.length === 1 ? '1 plugin applies here' : `${plugins.length} plugins apply here`)
 
 /** "15 skills · 2 agents · hooks · mod · MCP server" */
 export function inside(p: PluginInfo): string {
