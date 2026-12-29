@@ -160,11 +160,16 @@ async function explain($: EngineInterface, p: PluginInfo) {
 /** A terminal doesn't show a button's key, so its label says it; other apps draw it beside. */
 const keyOn = (surface: string) => (k: string) => (surface === 'terminal' ? ` (${k})` : '')
 
-/** The plugin a typed name means: an exact id or name, else part of an id. */
+/**
+ * The plugin a typed name means: its whole name, else part of it. The
+ * marketplace after the @ says nothing about the plugin, so it counts only
+ * when an @ is typed.
+ */
 const match = (plugins: PluginInfo[], q: string) => {
   const t = q.trim().toLowerCase().replace(/^\//, '')
   if (t === '') return undefined
-  return plugins.find(p => p.id.toLowerCase() === t || p.name.toLowerCase() === t) ?? plugins.find(p => p.id.toLowerCase().includes(t))
+  const namesOf = (p: PluginInfo) => (t.includes('@') ? [p.id] : [p.name, p.id.split('@')[0] ?? '']).map(x => x.toLowerCase())
+  return plugins.find(p => namesOf(p).includes(t)) ?? plugins.find(p => namesOf(p).some(x => x.includes(t)))
 }
 
 const hasWords = (q: string, ...fields: string[]) => {
@@ -219,7 +224,7 @@ async function openDocs($: EngineInterface, args: string) {
   const hit = match((await read($, shelf)).plugins, wanted)
   await select($, hit?.id ?? '')
   const text = wanted !== '' && hit === undefined
-    ? `No plugin here matches "${wanted}". The pane lists the ones that do.`
+    ? `No plugin here has "${wanted}" in its name, so the pane lists them all.`
     : 'Plugin docs opened beside the chat. Esc, or /which-tool:docs again, closes them.'
   return { text, isTextDisplayOnly: true as const, context: [DOCS_HANDLED] }
 }

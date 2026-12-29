@@ -290,6 +290,31 @@ test('opening a plugin and going back take the keyboard along, so it never lands
   await ui.unmount()
 })
 
+test('part of a plugin\'s name opens it; its marketplace\'s name doesn\'t', async ($, on) => {
+  const plugin = (id: string) => ({ id, scope: 'user', enabled: true, installPath: ROOT })
+  FILES['C:/fake/helper/.claude-plugin/plugin.json'] = JSON.stringify({ name: 'code-helper' })
+  DIRS['C:/fake/helper'] = [{ name: '.claude-plugin', kind: 'dir' }]
+  fakeEngine(on, { list: [plugin('demo@claude-tools'), { ...plugin('code-helper@other'), installPath: 'C:/fake/helper' }] })
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  const open = async (args: string) => {
+    const said = (await $.command.run({ command: 'which-tool:docs', args })).text
+    const page = await settle(async () => (await ui.find({ key: 'explain' })) ?? (await ui.find({ key: 'refresh' })))
+    return { said, isPage: page?.key === 'explain', text: (await ui.findAll({ type: 'Text' })).map(x => x.text).join('\n') }
+  }
+  const missed = await open('claude')
+  expect(missed.isPage).toBe(false)
+  expect(missed.said).toBe('No plugin here has "claude" in its name, so the pane lists them all.')
+
+  for (const [args, id] of [['helper', 'code-helper@other'], ['Demo', 'demo@claude-tools'], ['demo@claude', 'demo@claude-tools']] as const) {
+    const hit = await open(args)
+    expect(hit.isPage).toBe(true)
+    expect(hit.text).toContain(id)
+    expect(hit.said).toContain('Plugin docs opened')
+  }
+  await ui.unmount()
+})
+
 // A test starts with nothing kept, which is how these leave a session whose pane is open.
 for (const [what, happen] of [
   ['/clear', $ => $.session.load({ messages: [] })],
