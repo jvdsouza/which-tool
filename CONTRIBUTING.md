@@ -233,7 +233,7 @@ claude plugin uninstall plugin-shelf@plugins-quiz
 To try it without installing, from a clone of the repo:
 
 ```bash
-claude --plugin-dir plugins/which-tool
+claude --plugin-dir .
 ```
 
 Run the inventory on its own to see what the quiz works from (needs Node 18+):

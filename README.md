@@ -162,7 +162,7 @@ Anthropic's plugin directory. See what it runs, reads and sends below.
 
 ```bash
 git clone https://github.com/jvdsouza/plugins-quiz
-claude --plugin-dir plugins-quiz/plugins/which-tool
+claude --plugin-dir plugins-quiz
 ```
 
 ## Updating
@@ -183,7 +183,7 @@ automatically, turn on auto-update in the same menu; it's off by default for
 marketplaces like this one.
 
 `claude plugin list` shows which version you have; the latest is in
-[plugins/which-tool/.claude-plugin/plugin.json](plugins/which-tool/.claude-plugin/plugin.json).
+[.claude-plugin/plugin.json](.claude-plugin/plugin.json).
 
 ### Coming from plugins-quiz or plugin-shelf
 
@@ -211,7 +211,7 @@ claude plugin marketplace remove plugins-quiz    # optional
   only, never secret values) and the files inside each plugin's own folder.
   In the turn its skills run, Claude Code itself refuses when Claude tries to
   open the files that usually hold keys, anywhere on your computer.
-  [PRIVACY.md](plugins/which-tool/PRIVACY.md) lists them, and what the block
+  [PRIVACY.md](PRIVACY.md) lists them, and what the block
   can't cover.
 - **Fetches** public files from GitHub, without signing in, only when you ask
   the quiz to look beyond what you have installed (Anthropic's catalog, the
@@ -224,17 +224,15 @@ claude plugin marketplace remove plugins-quiz    # optional
 GitHub's CodeQL scans all of its code for security problems on every change
 and once a week. The badge at the top turns red if it finds any. It checks the
 code, not the instructions the skills give Claude, which you can read in
-[plugins/which-tool/skills/](plugins/which-tool/skills/).
+[skills/](skills/).
 
-Details: [plugins/which-tool/README.md](plugins/which-tool/README.md) (how
-the quiz works, the scripts, the layout) and
-[plugins/which-tool/PRIVACY.md](plugins/which-tool/PRIVACY.md).
+Details: [CONTRIBUTING.md](CONTRIBUTING.md) (how the quiz works, the scripts,
+the layout) and [PRIVACY.md](PRIVACY.md).
 
 ## This repo
 
 ```
 .claude-plugin/marketplace.json   lets this repo be added as a marketplace (named plugins-quiz)
-plugins/which-tool/               the plugin
 .github/ISSUE_TEMPLATE/           the feedback issue form
 .github/workflows/security.yml    the security scan behind the badge
 .github/workflows/traffic.yml     repo upkeep: saves traffic weekly (not part of the plugin)

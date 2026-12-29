@@ -43,7 +43,7 @@ test("the quiz's goal areas and the form's fields are the ones the link uses", (
   assert.ok(areas.length > 5);
   for (const area of areas) assert.equal(form("--goal", area).goal, area);
 
-  const ids = [...read("../../../.github/ISSUE_TEMPLATE/quiz-feedback.yml").matchAll(/^ {4}id: (\w+)$/gm)].map((m) => m[1]);
+  const ids = [...read("../.github/ISSUE_TEMPLATE/quiz-feedback.yml").matchAll(/^ {4}id: (\w+)$/gm)].map((m) => m[1]);
   const f = form("--goal", areas[0], "--picks", "x", "--sources", "web");
   for (const field of Object.keys(f)) assert.ok(ids.includes(field) || ["template", "title"].includes(field), field);
 });
