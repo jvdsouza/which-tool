@@ -1,5 +1,5 @@
 {
-  "name": "plugins-quiz",
+  "name": "which-tool",
   "description": "which-tool: find the Claude Code plugins, skills and MCP servers that fit what you want to do, from what you have installed, Anthropic's catalog, the web or links you paste.",
   "owner": {
     "name": "jvdsouza"

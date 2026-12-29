@@ -62,4 +62,4 @@ maintainer counts goal areas and chosen tools across issues to see what
 people use the quiz for. You can edit your issue at any time, and the
 maintainer will delete it if you ask in a comment on it.
 
-**Questions:** open an issue at https://github.com/jvdsouza/plugins-quiz/issues.
+**Questions:** open an issue at https://github.com/jvdsouza/which-tool/issues.

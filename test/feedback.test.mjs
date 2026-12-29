@@ -10,7 +10,7 @@ import { inFolder, run } from "./run.mjs";
 function form(...args) {
   const [link] = inFolder((dir) => run("feedback.mjs", dir, { args })).split("\n");
   const url = new URL(link);
-  assert.equal(url.origin + url.pathname, "https://github.com/jvdsouza/plugins-quiz/issues/new");
+  assert.equal(url.origin + url.pathname, "https://github.com/jvdsouza/which-tool/issues/new");
   return Object.fromEntries(url.searchParams);
 }
 

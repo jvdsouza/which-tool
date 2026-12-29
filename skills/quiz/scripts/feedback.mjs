@@ -10,7 +10,7 @@
 // else becomes "Other"), tool names made of plain characters, the source
 // choices and the platform. Never the user's own words.
 
-const REPO = "https://github.com/jvdsouza/plugins-quiz";
+const REPO = "https://github.com/jvdsouza/which-tool";
 const TEMPLATE = "quiz-feedback.yml";
 
 // The domains in SKILL.md's Step 1 table.

@@ -163,7 +163,7 @@ const lastDays = (rows, n) => rows.filter((r) => r[0] > new Date(Date.now() - n 
 const md = (s) => String(s).replace(/[|\\`*_<>[\]]/g, (c) => `\\${c}`);
 const table = (head, rows) => (rows.length ? [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(md).join(" | ")} |`)].join("\n") : "None yet.");
 
-const readme = `# plugins-quiz traffic
+const readme = `# which-tool traffic
 
 Saved ${today} by the "Save traffic" workflow. GitHub keeps traffic for only
 14 days; this branch keeps it for good.
