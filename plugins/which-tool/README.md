@@ -246,7 +246,9 @@ node skills/quiz/scripts/sources.mjs owner/repo https://github.com/owner/repo/tr
 marketplace catalog are listed through GitHub's API, which allows 60 requests
 an hour without sign-in; past that it says so and asks you to try later.
 
-Check and test the mod with `claude plugin validate .` and `claude plugin test .`.
+Check it with `claude plugin validate .`, and test it with
+`claude plugin test .` (the panes) and `node --test test/skills.test.mjs` (the
+skills' key-file block and the inventory).
 
 ## Layout
 
@@ -260,6 +262,7 @@ skills/docs/SKILL.md              plain-words docs for each plugin, in the chat
 hooks/register.tsx                the mod: the panes, the two quiz tools, /which-tool:docs
 hooks/quiz.ts                     the quiz pane: questions and the checklist
 hooks/scan.ts                     reads each plugin's folder for the docs pane
+hooks/text.ts                     cleans text so a pane can draw it
 types/index.d.ts                  the mod's state and tool inputs
-test/                             the mod's tests (claude plugin test .)
+test/                             the tests
 ```
