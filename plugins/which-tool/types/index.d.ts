@@ -34,7 +34,6 @@ export type PluginInfo = {
 export type Shelf = {
   status: 'idle' | 'loading' | 'ready' | 'error'
   error?: string
-  cwd?: string
   plugins: PluginInfo[]
 }
 

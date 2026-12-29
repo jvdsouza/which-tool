@@ -56,6 +56,7 @@ const PANE = {
 
 const norm = (p: string) => p.replace(/\\/g, '/')
 
+type Kit = Parameters<Parameters<typeof test>[1]>[0]
 type On = Parameters<Parameters<typeof test>[1]>[1]
 
 type Asked = {
@@ -64,6 +65,12 @@ type Asked = {
   prompt?: string
   system?: string
   isPlaced?: boolean
+  /** The pane is up already when the test starts. */
+  isOpen?: boolean
+  /** The session's folder, which /cd changes. */
+  root?: string
+  /** The folders `claude plugin list` ran in. */
+  listedIn?: (string | undefined)[]
   skillRan?: string
   /** What `claude plugin list` exits with. */
   listExit?: number
@@ -73,8 +80,10 @@ type Asked = {
 
 function fakeEngine(on: On, asked: Asked) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // Only the engine may answer with the new conversation's id, so here it is put off.
+  on('session.load', () => ({ skip: 'no engine beneath a test' }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__which-tool__${e.name}` } }) as never)
-  let isOpen = false
+  let isOpen = asked.isOpen === true
   on('ui.panes', () => ({ value: isOpen ? [{ id: PANE.requestId }] : [] }) as never)
   on('ui.open', () => {
     isOpen = asked.isPlaced !== false
@@ -90,16 +99,23 @@ function fakeEngine(on: On, asked: Asked) {
   })
   // The docs skill, beneath the plugin: what runs when the pane can't open.
   on('command.run', (_, e) => {
+    if (e.command === 'cd') {
+      asked.root = e.args
+      return { text: '' }
+    }
     asked.skillRan = e.args
     return { text: 'the docs skill ran' }
   })
   on('env.get', () => ({ value: undefined }))
-  on('session.root', () => ({ value: 'C:/work/proj' }))
+  on('session.root', () => ({ value: asked.root ?? 'C:/work/proj' }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('process.run', () => ({
-    value: { exitCode: asked.listExit ?? 0, stdout: JSON.stringify(asked.list ?? LIST), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  on('process.run', (_, e) => {
+    asked.listedIn = [...(asked.listedIn ?? []), e.init?.cwd]
+    return {
+      value: { exitCode: asked.listExit ?? 0, stdout: JSON.stringify(asked.list ?? LIST), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+    }
+  })
   on('fs.stat', (_, e) => {
     const p = norm(e.path)
     const real = LINKS[p] ?? p
@@ -253,6 +269,53 @@ test('opening a plugin and going back take the keyboard along, so it never lands
   await ui.press({ key: 'back' })
   await settle(async () => (asked.focused?.length === 2 ? true : undefined))
   expect(asked.focused).toEqual(['back', 'p-demo@m'])
+  await ui.unmount()
+})
+
+// A test starts with nothing kept, which is how these leave a session whose pane is open.
+for (const [what, happen] of [
+  ['/clear', $ => $.session.load({ messages: [] })],
+  ['a reload of the plugin', $ => $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })],
+] as [string, ($: Kit) => Promise<unknown>][]) {
+  test(`after ${what}, an open pane reads the plugins again`, async ($, on) => {
+    const asked: Asked = { isOpen: true }
+    fakeEngine(on, asked)
+    const ui = await $.ui.mount(PANE)
+    expect(await ui.find({ type: 'Text', text: /Reading your plugins/ })).toBeDefined()
+    await happen($)
+    expect(await settle(() => ui.find({ key: 'p-demo@m' }))).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('/clear and /cd read nothing while the pane is closed', async ($, on) => {
+  const asked: Asked = {}
+  fakeEngine(on, asked)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.session.load({ messages: [] })
+  await $.command.run({ command: 'cd', args: 'C:/other/project' })
+  expect(asked.listedIn).toBeUndefined()
+})
+
+test('after /cd the pane shows the new folder\'s plugins, whether it was open or is opened later', async ($, on) => {
+  const asked: Asked = {}
+  fakeEngine(on, asked)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'which-tool:docs' })
+  const ui = await $.ui.mount(PANE)
+  await settle(() => ui.find({ key: 'p-demo@m' }))
+  // Installed for C:/other/project alone.
+  expect(await ui.find({ key: 'p-elsewhere@m' })).toBeUndefined()
+
+  await $.command.run({ command: 'cd', args: 'C:/other/project' })
+  expect(await settle(() => ui.find({ key: 'p-elsewhere@m' }))).toBeDefined()
+
+  await $.command.run({ command: 'which-tool:docs' })
+  await $.command.run({ command: 'cd', args: 'C:/work/proj' })
+  await $.command.run({ command: 'which-tool:docs' })
+  await settle(() => ui.find({ key: 'p-demo@m' }))
+  expect(await ui.find({ key: 'p-elsewhere@m' })).toBeUndefined()
+  expect(asked.listedIn).toEqual(['C:/work/proj', 'C:/other/project', 'C:/work/proj'])
   await ui.unmount()
 })
 

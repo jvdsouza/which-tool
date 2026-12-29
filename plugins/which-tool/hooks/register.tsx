@@ -52,7 +52,7 @@ const PICK_DESCRIPTION = [
 ].join(' ')
 
 // Bump a shape when its value's fields change: a reload declines old values.
-const shelf = atom({ plugin: 'which-tool', key: 'shelf' } as const, { status: 'idle', plugins: [] } as Shelf, { shape: 'shelf-1' })
+const shelf = atom({ plugin: 'which-tool', key: 'shelf' } as const, { status: 'idle', plugins: [] } as Shelf, { shape: 'shelf-2' })
 const selected = atom({ plugin: 'which-tool', key: 'selected' } as const, '', { shape: 'selected-1' })
 const explanations = atom({ plugin: 'which-tool', key: 'explanations' } as const, {} as Record<string, Explanation>, { shape: 'explanations-1' })
 const docsSearch = atom({ plugin: 'which-tool', key: 'docsSearch' } as const, '', { shape: 'docs-search-1' })
@@ -75,16 +75,24 @@ const RULES = [
 // --- The docs pane --------------------------------------------------------
 
 async function load($: EngineInterface) {
-  const before = await read($, shelf)
-  await update($, shelf, (s): Shelf => ({ cwd: s.cwd, plugins: s.plugins, status: 'loading' }))
+  await update($, shelf, (s): Shelf => ({ plugins: s.plugins, status: 'loading' }))
   try {
-    const cwd = before.cwd ?? (await $.session.root())
     const claude = (await $.env.get('CLAUDE_CODE_EXECPATH')) || 'claude'
-    const plugins = await buildShelf($, cwd, claude)
-    await update($, shelf, (): Shelf => ({ status: 'ready', cwd, plugins }))
+    // Asked every time: /cd moves the session to another folder.
+    const plugins = await buildShelf($, await $.session.root(), claude)
+    await update($, shelf, (): Shelf => ({ status: 'ready', plugins }))
   } catch (err) {
     await update($, shelf, (s): Shelf => ({ ...s, status: 'error', error: err instanceof Error ? err.message : String(err) }))
   }
+}
+
+async function isDocsOpen($: EngineInterface) {
+  return (await $.ui.panes()).some(p => p.id === DOCS_PANE)
+}
+
+/** Reads the plugins again for a pane that's up, once what it shows is gone or belongs to another folder. */
+async function reloadOpenPane($: EngineInterface) {
+  if (await isDocsOpen($)) await load($)
 }
 
 function setNote($: EngineInterface, id: string, note: Explanation) {
@@ -174,9 +182,8 @@ async function enterDocsSearch($: EngineInterface, text: string) {
  * skill answers in the chat.
  */
 async function openDocs($: EngineInterface, args: string) {
-  const isOpen = (await $.ui.panes()).some(p => p.id === DOCS_PANE)
   const wanted = args.trim()
-  if (isOpen && wanted === '') {
+  if (wanted === '' && (await isDocsOpen($))) {
     await $.ui.close({ id: DOCS_PANE })
     return { text: 'Plugin docs closed.', isTextDisplayOnly: true as const, context: [DOCS_HANDLED] }
   }
@@ -197,7 +204,8 @@ async function openDocs($: EngineInterface, args: string) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await update($, shelf, (s): Shelf => ({ ...s, cwd: e.cwd }))
+    // This plugin was reloaded or updated with the pane up, which can drop what it shows.
+    void reloadOpenPane($)
     await $.tool.register({
       name: ASK_TOOL,
       title: 'Ask quiz questions',
@@ -277,6 +285,18 @@ export const register: Register = on => {
   on('command.run', { command: 'which-tool:docs' }, async ($, e, next) => (await openDocs($, e.args ?? '')) ?? next(e)).catch(
     ($, e, next) => next(e),
   )
+
+  // /clear, /resume and /branch empty what the panes keep, and /cd changes the folder. Neither waits for the list.
+  on('session.load', async ($, e, next) => {
+    const r = await next(e)
+    void reloadOpenPane($)
+    return r
+  }).catch(($, e, next) => next(e))
+  on('command.run', { command: 'cd' }, async ($, e, next) => {
+    const r = await next(e)
+    void reloadOpenPane($)
+    return r
+  }).catch(($, e, next) => next(e))
 
   // The person typed /which-tool:quiz: the pane opens, and the quiz skill runs.
   on('command.run', { command: 'which-tool:quiz' }, async ($, e, next) => {
