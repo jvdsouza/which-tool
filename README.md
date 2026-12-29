@@ -1,5 +1,7 @@
 # which-tool
 
+[![Security scan](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/jvdsouza/plugins-quiz/actions/workflows/security.yml?query=branch%3Amain)
+
 **Find the right Claude Code tool for what you're doing, from what you
 already have.**
 
@@ -214,6 +216,11 @@ claude plugin marketplace remove plugins-quiz    # optional
   provider, like the rest of your conversation. The feedback link is only a
   link: nothing is sent unless you submit the issue yourself.
 
+GitHub's CodeQL scans all of its code for security problems on every change
+and once a week. The badge at the top turns red if it finds any. It checks the
+code, not the instructions the skills give Claude, which you can read in
+[plugins/which-tool/skills/](plugins/which-tool/skills/).
+
 Details: [plugins/which-tool/README.md](plugins/which-tool/README.md) (how
 the quiz works, the scripts, the layout) and
 [plugins/which-tool/PRIVACY.md](plugins/which-tool/PRIVACY.md).
@@ -224,6 +231,7 @@ the quiz works, the scripts, the layout) and
 .claude-plugin/marketplace.json   lets this repo be added as a marketplace (named plugins-quiz)
 plugins/which-tool/               the plugin
 .github/ISSUE_TEMPLATE/           the feedback issue form
+.github/workflows/security.yml    the security scan behind the badge
 .github/workflows/traffic.yml     repo upkeep: saves traffic weekly (not part of the plugin)
 ```
 
