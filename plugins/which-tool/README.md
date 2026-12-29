@@ -95,7 +95,8 @@ agents, MCP and LSP servers and hooks, each with the exact name to type or ask
 for, which skills only you can type, where its README and homepage are, and
 the command to turn it on if it's off. **Search** at the top right filters the
 list, and a plugin's parts once you're in it. Esc, or `/which-tool:docs`
-again, closes it. Opening it starts no model turn and costs nothing.
+again, closes it. Opening it starts no model turn: Claude only gets a one-line
+note that the pane answered.
 
 **Explain** asks a small model (Haiku) for a short plain-words summary of the
 plugin, from its description, its parts and the start of its README. It's the

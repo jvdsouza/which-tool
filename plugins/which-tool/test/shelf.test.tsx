@@ -74,9 +74,16 @@ type Asked = {
 function fakeEngine(on: On, asked: Asked) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__which-tool__${e.name}` } }) as never)
-  on('ui.panes', () => ({ value: [] }))
-  on('ui.open', () => ({ value: asked.isPlaced === false ? { isPlaced: false, reason: 'no-surface' } : { isPlaced: true } }) as never)
-  on('ui.close', () => ({ value: undefined }) as never)
+  let isOpen = false
+  on('ui.panes', () => ({ value: isOpen ? [{ id: PANE.requestId }] : [] }) as never)
+  on('ui.open', () => {
+    isOpen = asked.isPlaced !== false
+    return { value: isOpen ? { isPlaced: true } : { isPlaced: false, reason: 'no-surface' } } as never
+  })
+  on('ui.close', () => {
+    isOpen = false
+    return { value: undefined } as never
+  })
   on('ui.focus', { plugin: '*' }, (_, e) => {
     asked.focused = [...(asked.focused ?? []), e.element]
     return {}
@@ -278,6 +285,20 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('opening and closing the pane both tell Claude the command is dealt with, so its next turn doesn\'t run the docs skill', async ($, on) => {
+  const asked: Asked = {}
+  fakeEngine(on, asked)
+  await $.session.start({ cwd: 'C:/work/proj', surface: 'terminal', isInteractive: true })
+  for (const shown of ['Plugin docs opened', 'Plugin docs closed']) {
+    const r = await $.command.run({ command: 'which-tool:docs' })
+    expect(r.text).toContain(shown)
+    // The text is for the person alone, so this is all Claude reads.
+    expect(r.isTextDisplayOnly).toBe(true)
+    expect(r.context?.join('\n')).toContain('already handled this /which-tool:docs')
+  }
+  expect(asked.skillRan).toBeUndefined()
+})
 
 test('where no pane can open, the docs skill answers in the chat', async ($, on) => {
   const asked: Asked = { isPlaced: false }

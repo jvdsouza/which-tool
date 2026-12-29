@@ -30,6 +30,9 @@ import {
 import { buildShelf, inside, readmeHead } from './scan'
 
 const DOCS_PANE = 'which-tool-docs'
+/** What Claude reads in place of the pane's answer. Without it the command looks unanswered, and Claude's next turn runs the docs skill. */
+const DOCS_HANDLED =
+  'The plugin docs pane has already handled this /which-tool:docs: do nothing more for it. Explain plugins in the chat only if the person asks after this.'
 const MODEL = 'haiku'
 
 // The model calls these as mcp__which-tool__ask and mcp__which-tool__pick.
@@ -175,7 +178,7 @@ async function openDocs($: EngineInterface, args: string) {
   const wanted = args.trim()
   if (isOpen && wanted === '') {
     await $.ui.close({ id: DOCS_PANE })
-    return { text: 'Plugin docs closed.', isTextDisplayOnly: true as const }
+    return { text: 'Plugin docs closed.', isTextDisplayOnly: true as const, context: [DOCS_HANDLED] }
   }
   const opened = await $.ui.open({ id: DOCS_PANE, title: 'Plugin docs', focus: true, closeOnEscape: true })
   if (!opened.isPlaced) {
@@ -189,7 +192,7 @@ async function openDocs($: EngineInterface, args: string) {
   const text = wanted !== '' && hit === undefined
     ? `No plugin here matches "${wanted}". The pane lists the ones that do.`
     : 'Plugin docs opened beside the chat. Esc, or /which-tool:docs again, closes them.'
-  return { text, isTextDisplayOnly: true as const }
+  return { text, isTextDisplayOnly: true as const, context: [DOCS_HANDLED] }
 }
 
 export const register: Register = on => {
