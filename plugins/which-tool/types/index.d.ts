@@ -99,7 +99,7 @@ declare module 'claude-code' {
     'mcp__which-tool__ask': {
       title?: string
       questions: {
-        header: string
+        header?: string
         question: string
         options: { label: string; description?: string }[]
         multiSelect?: boolean
@@ -108,7 +108,7 @@ declare module 'claude-code' {
     }
     'mcp__which-tool__pick': {
       title?: string
-      items: { label: string; detail?: string; group?: string; mark?: PickMark; note?: string }[]
+      items: { label: string; detail?: string; group: string; mark: PickMark; note?: string }[]
     }
     'mcp__which-tool__describe': { plugin?: string }
   }

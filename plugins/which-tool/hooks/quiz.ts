@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, ToolCallResult } from 'claude-code'
 
 import type { AskQuestion, PickItem, PickMark, Quiz } from '../types'
-import { drawable, line } from './text'
+import { drawable, hasWords, line } from './text'
 
 export const QUIZ_PANE = 'which-tool-quiz'
 export const MAX_QUESTIONS = 4
@@ -23,22 +23,13 @@ export function readQuiz($: EngineInterface) {
   return read($, quiz)
 }
 
-/**
- * A tool's answer. A registered tool's result must be text (or content
- * blocks), so what was chosen travels in the words; `_data` only documents it.
- */
-function say(text: string, _data: Record<string, unknown>): ToolCallResult {
-  return { result: text }
-}
-
-const has = (q: string, ...fields: string[]) => {
-  const t = q.trim().toLowerCase()
-  return t === '' || fields.some(f => f.toLowerCase().includes(t))
-}
+/** A tool's answer: a registered tool's result must be text, so what was chosen travels in the words. */
+const say = (result: string): ToolCallResult => ({ result })
+const BUSY = 'Another question or checklist is open. Wait for it, or ask in the chat instead.'
 
 /** The indexes of the checklist rows both filters let through. */
 export function shownItems(q: Quiz) {
-  return q.items.flatMap((x, i) => (has(q.search, x.label, x.detail, x.note) && has(q.groupSearch, x.group) ? [i] : []))
+  return q.items.flatMap((x, i) => (hasWords(q.search, x.label, x.detail, x.note) && hasWords(q.groupSearch, x.group) ? [i] : []))
 }
 
 /** The business functions in the order their first item comes. */
@@ -93,7 +84,7 @@ export function readItems(input: unknown): { title: string; items: PickItem[] } 
   if (raw.items.length > MAX_ITEMS) return `At most ${MAX_ITEMS} items; trim the list.`
   const items: PickItem[] = []
   for (const x of raw.items as unknown[]) {
-    const o = (x ?? {}) as { label?: unknown; detail?: unknown; group?: unknown; mark?: unknown; note?: unknown; checked?: unknown }
+    const o = (x ?? {}) as { label?: unknown; detail?: unknown; group?: unknown; mark?: unknown; note?: unknown }
     const label = line(o.label, 100)
     if (label === '') return 'Every item needs a label.'
     const mark: PickMark = o.mark === 'suggested' ? 'suggested' : 'recommended'
@@ -193,7 +184,7 @@ let reopened: Promise<unknown> = Promise.resolve()
 export async function runAsk($: EngineInterface, input: unknown): Promise<ToolCallResult> {
   const req = readQuestions(input)
   if (typeof req === 'string') return { deny: req }
-  if (await isBusy($)) return say('Another question or checklist is open. Wait for it, or ask in the chat instead.', { isOpen: false, reason: 'busy' })
+  if (await isBusy($)) return say(BUSY)
 
   await update($, quiz, (): Quiz => ({ ...IDLE, step: 'asking', title: req.title, questions: req.questions }))
   try {
@@ -202,18 +193,18 @@ export async function runAsk($: EngineInterface, input: unknown): Promise<ToolCa
     const shown = await openAndWait($, req.title, rows)
     if (!shown.isPlaced) {
       await giveUp($)
-      return say(`The question pane can't open here (${shown.reason}). Ask with AskUserQuestion or in the chat instead.`, { isOpen: false, reason: shown.reason })
+      return say(`The question pane can't open here (${shown.reason}). Ask with AskUserQuestion or in the chat instead.`)
     }
     const answers = readAnswers(shown.value, req.questions)
     if (answers === undefined) {
       await giveUp($)
-      return say('The person closed the questions without answering. Ask them in the chat instead, or stop if they said so.', { isClosed: true })
+      return say('The person closed the questions without answering. Ask them in the chat instead, or stop if they said so.')
     }
     await reopened.catch(() => undefined)
     const text = answers
       .map(a => `${a.header}: ${a.chosen.join(', ') || 'nothing chosen'}${a.other ? `; in their own words: "${a.other}"` : ''}`)
       .join('\n')
-    return say(`The person answered:\n${text}`, { isClosed: false, answers })
+    return say(`The person answered:\n${text}`)
   } catch (err) {
     await giveUp($)
     throw err
@@ -224,7 +215,7 @@ export async function runAsk($: EngineInterface, input: unknown): Promise<ToolCa
 export async function runPick($: EngineInterface, input: unknown): Promise<ToolCallResult> {
   const req = readItems(input)
   if (typeof req === 'string') return { deny: req }
-  if (await isBusy($)) return say('Another question or checklist is open. Wait for it, or ask in the chat instead.', { isOpen: false, reason: 'busy' })
+  if (await isBusy($)) return say(BUSY)
 
   await update($, quiz, (): Quiz => ({ ...IDLE, step: 'picking', title: req.title, items: req.items }))
   try {
@@ -233,17 +224,14 @@ export async function runPick($: EngineInterface, input: unknown): Promise<ToolC
     const shown = await openAndWait($, req.title, rows)
     await giveUp($)
     if (!shown.isPlaced) {
-      return say(`The checklist can't open here (${shown.reason}). Ask the person in the chat instead.`, { isOpen: false, reason: shown.reason })
+      return say(`The checklist can't open here (${shown.reason}). Ask the person in the chat instead.`)
     }
     const nums = readPicked(shown.value, req.items.length)
     if (nums === undefined) {
-      return say('The person closed the checklist without choosing. Ask them in the chat what they want.', { isClosed: true, picked: [] })
+      return say('The person closed the checklist without choosing. Ask them in the chat what they want.')
     }
-    const picked = nums.map(n => ({ number: n, label: req.items[n - 1]?.label ?? '' }))
-    const text = picked.length === 0
-      ? 'The person picked none of them.'
-      : `The person picked ${picked.map(p => `${p.number}. ${p.label}`).join(', ')}.`
-    return say(text, { isClosed: false, picked })
+    const picked = nums.map(n => `${n}. ${req.items[n - 1]?.label ?? ''}`).join(', ')
+    return say(picked === '' ? 'The person picked none of them.' : `The person picked ${picked}.`)
   } catch (err) {
     await giveUp($)
     throw err

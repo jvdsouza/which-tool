@@ -29,7 +29,7 @@ import {
   toggleItem,
 } from './quiz'
 import { buildShelf, countHere, inside } from './scan'
-import { drawable, reasonOf } from './text'
+import { drawable, hasWords, reasonOf } from './text'
 
 const DOCS_PANE = 'which-tool-docs'
 /** What Claude reads in place of the pane's answer. Without it the command looks unanswered, and Claude's next turn runs the docs skill. */
@@ -146,10 +146,6 @@ async function explain($: EngineInterface, p: PluginInfo) {
 /** A terminal doesn't show a button's key, so its label says it; other apps draw it beside. */
 const keyOn = (surface: string) => (k: string) => (surface === 'terminal' ? ` (${k})` : '')
 
-const hasWords = (q: string, ...fields: string[]) => {
-  const t = q.trim().toLowerCase()
-  return t === '' || fields.some(f => f.toLowerCase().includes(t))
-}
 const partMatches = (q: string, x: Part) => hasWords(q, x.name, x.invoke, x.description)
 const pluginMatches = (q: string, p: PluginInfo) =>
   hasWords(q, p.name, p.id, p.description) || p.parts.some(x => partMatches(q, x))
