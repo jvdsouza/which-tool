@@ -245,11 +245,14 @@ test("nothing secret in an MCP server's settings is printed", () => {
     "config/plugins/installed_plugins.json": installed(dir, { demo: {} }),
     "plugins/demo/.claude-plugin/plugin.json": manifest("demo", { mcpServers: servers }),
   });
-  for (const args of [[], ["--json"]]) {
+  for (const [args, program, host] of [
+    [[], "(stdio, npx)", "(http, api.example.com)"],
+    [["--json"], '"where": "npx"', '"where": "api.example.com"'],
+  ]) {
     const out = inventory(files, { args });
     assert.ok(!out.includes(key), out);
-    assert.match(out, /npx/, "an ordinary command still shows its program");
-    assert.match(out, /api\.example\.com/, "a remote server still shows its host");
+    assert.ok(out.includes(program), "an ordinary command still shows its program, and only that");
+    assert.ok(out.includes(host), "a remote server still shows its host, and only that");
   }
 });
 
