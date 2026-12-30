@@ -47,6 +47,12 @@ It includes code that runs inside Claude Code (to draw the panes) and Node
 scripts (to list your tools). It isn't in Anthropic's plugin directory, so see
 [what it runs, reads and sends](#what-it-runs-reads-and-sends) first.
 
+Claude Code may warn that "a hook may approve or rewrite every tool call". It
+says this about every plugin that can open a pane, whatever the plugin does
+([report](https://github.com/anthropics/claude-code/issues/118257)). which-tool
+has no hook that does this: [`hooks/register.tsx`](hooks/register.tsx) shows
+every hook it adds.
+
 To try it without installing:
 
 ```bash
